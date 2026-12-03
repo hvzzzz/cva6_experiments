@@ -1,0 +1,5 @@
+Experiment,LUT,FF,BRAM,DSP
+dual_core_non_shared,22611,4520,0,22
+dual_core_shared_no_scoreboard,12461,2722,0,11
+dual_core_shared_scoreboard,13064,5817,0,11
+single_core,11309,2261,0,11

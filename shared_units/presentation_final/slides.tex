@@ -1,0 +1,360 @@
+% Created 2026-12-03 Thu 16:33
+% Intended LaTeX compiler: pdflatex
+\documentclass[aspectratio=1610]{beamer}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[activate={true,nocompatibility},final,tracking=true,kerning=true,spacing=true,factor=1100,stretch=10,shrink=10]{microtype}
+\usepackage[dvipsnames,svgnames]{xcolor}
+\usepackage{hyperref}
+\usepackage[utf8]{inputenc}
+\usepackage{fixltx2e}
+\usepackage{graphicx}
+\usepackage{longtable}
+\usepackage{float}
+\usepackage{wrapfig}
+\usepackage{rotating}
+\usepackage[normalem]{ulem}
+\usepackage{amsmath}
+\usepackage{textcomp}
+\usepackage{marvosym}
+\usepackage{wasysym}
+\usepackage{multicol}
+\usepackage{amssymb}
+\usepackage[colorlinks=true, linkcolor=DarkBlue, citecolor=BrickRed, urlcolor=DarkGreen]{hyperref}
+\usepackage{minted}
+\usepackage[style=apa,backend=bibtex]{biblatex}
+\definecolor{purple_plain}{RGB}{94,129,172}
+\definecolor{grey}{RGB}{51, 63, 72}
+\definecolor{DodgerBlue4}{RGB}{16, 78, 139}
+\definecolor{PaleGreen1}{RGB}{154, 255, 154}
+\definecolor{darkskyblue}{RGB}{0, 103, 165}
+\definecolor{darkgreen}{RGB}{0,128,0}
+\definecolor{amaranth}{rgb}{0.9, 0.17,0.31}
+\definecolor{ao-english}{rgb}{0.0,0.5, 0.0}
+\usepackage{amsmath,amsfonts,amssymb,amsthm,enumerate,multirow,array,graphicx,lscape,lastpage,mathabx,csquotes}
+\usetheme{Madrid}
+\usepackage{fontawesome}
+\hypersetup{linktoc = all, colorlinks = true, urlcolor = DodgerBlue4, citecolor = PaleGreen1, linkcolor = black}
+\usefonttheme{professionalfonts}
+\usepackage{tikz}
+\usetikzlibrary{calc}
+\usepackage{subfig}
+\captionsetup[figure]{labelformat=empty}
+\usecolortheme{seahorse}
+\usepackage{appendixnumberbeamer}
+\title[]{Customization of the CVA6 core}
+\author[Hanan Quispe] % (optional)
+{\textbf{Hanan Quispe}\inst{1}}
+\institute[]
+{\inst{1}%
+Institut Polytechnique de Paris}
+\titlegraphic {
+\begin{tikzpicture}[overlay,remember picture]
+\node[left=0.7cm] at (current page.340){
+\includegraphics[width=1.8cm]{figures/logo_ip.png}};
+\node[right=0.7cm] at (current page.200){
+\includegraphics[width=1.5cm]{figures/logo_TSP.png}};
+\end{tikzpicture}
+}
+\usetheme{default}
+\date{March, 2027}
+\title{Ressource sharing of dual-core CVA6 SoC}
+\title[Ressource sharing of dual-core CVA6 SoC]{Ressource sharing of dual-core CVA6 SoC}
+\hypersetup{
+ pdfauthor={},
+ pdftitle={},
+ pdfkeywords={},
+ pdfsubject={},
+ pdfcreator={},
+ pdflang={English}}
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+\begin{frame}{Outline}
+        \tableofcontents[hideallsubsections]
+\end{frame}
+
+\AtBeginSection[]
+{
+  \begin{frame}
+    \frametitle{Outline}
+    \tableofcontents[currentsection,hideallsubsections]
+  \end{frame}
+}
+\section{Results}
+\label{sec:orgdbbdea3}
+\begin{frame}[label={sec:orgbe81b0d}]{Performance Analysis}
+\framesubtitle{FPU Intensive Benchmarks}
+\begin{columns}
+\begin{column}{0.5\columnwidth}
+\begin{center}
+\includegraphics[width=7.5cm]{../benchmark_plots/LU_comparison.png}
+\label{org121c141}
+\end{center}
+\end{column}
+\begin{column}{0.5\columnwidth}
+\begin{center}
+\includegraphics[width=7.5cm]{../benchmark_plots/BT_comparison.png}
+\label{org43c5cb7}
+\end{center}
+\end{column}
+\end{columns}
+\end{frame}
+\begin{frame}[label={sec:orgc1a1c58}]{Performance Analysis}
+\framesubtitle{Cache Intensive Benchmarks}
+\begin{columns}
+\begin{column}{0.5\columnwidth}
+\begin{center}
+\includegraphics[width=7.5cm]{../benchmark_plots/IS_comparison.png}
+\label{orgf7599d3}
+\end{center}
+\end{column}
+\begin{column}{0.5\columnwidth}
+\begin{center}
+\includegraphics[width=7.5cm]{../benchmark_plots/FT_comparison.png}
+\label{orgad9e3c4}
+\end{center}
+\end{column}
+\end{columns}
+\end{frame}
+\begin{frame}[label={sec:org3a23612}]{Performance Analysis}
+\framesubtitle{FPU + Cache}
+\begin{columns}
+\begin{column}{0.5\columnwidth}
+\begin{center}
+\includegraphics[width=7.5cm]{../benchmark_plots/CG_comparison.png}
+\label{org5760a69}
+\end{center}
+\end{column}
+\begin{column}{0.5\columnwidth}
+\begin{center}
+\includegraphics[width=7.5cm]{../benchmark_plots/MG_comparison.png}
+\label{orga62aa19}
+\end{center}
+\end{column}
+\end{columns}
+\end{frame}
+\begin{frame}[label={sec:org3254ebf}]{Performance Analysis}
+\framesubtitle{Perfect Scaling}
+\begin{columns}
+\begin{column}{0.5\columnwidth}
+\begin{center}
+\includegraphics[width=7.5cm]{../unixbench_plots/Arithmetic_Int_comparison.png}
+\label{org5cfff50}
+\end{center}
+\end{column}
+\begin{column}{0.5\columnwidth}
+\begin{center}
+\includegraphics[width=7.5cm]{../unixbench_plots/Arithmetic_Double_comparison.png}
+\label{org4d52446}
+\end{center}
+\end{column}
+\end{columns}
+\end{frame}
+\begin{frame}[label={sec:org43f5a50}]{Performance Analysis}
+\framesubtitle{The Bottlenecks}
+\begin{columns}
+\begin{column}{0.5\columnwidth}
+\begin{center}
+\includegraphics[width=7.5cm]{../unixbench_plots/Whetstone_comparison.png}
+\label{org317ee53}
+\end{center}
+\end{column}
+\begin{column}{0.5\columnwidth}
+\begin{center}
+\includegraphics[width=7.5cm]{../unixbench_plots/Dhrystone_comparison.png}
+\label{org5220b52}
+\end{center}
+\end{column}
+\end{columns}
+\end{frame}
+\begin{frame}[label={sec:orgae64613}]{Performance Analysis}
+\framesubtitle{System Resilience}
+\begin{columns}
+\begin{column}{0.5\columnwidth}
+\begin{center}
+\includegraphics[width=7.5cm]{../unixbench_plots/Context_Switching_comparison.png}
+\label{orgf323c30}
+\end{center}
+\end{column}
+\begin{column}{0.5\columnwidth}
+\begin{center}
+\includegraphics[width=7.5cm]{../unixbench_plots/Syscall_Exec_comparison.png}
+\label{org250ecf0}
+\end{center}
+\end{column}
+\end{columns}
+\end{frame}
+\begin{frame}[label={sec:org2054506}]{Resource Usage}
+\begin{columns}
+\begin{column}{0.5\columnwidth}
+\begin{center}
+\includegraphics[width=7.5cm]{../usage_bar_final/cpu_breakdown_dual_core_shared_no_scoreboard_FF.png}
+\label{orge5794fb}
+\end{center}
+\end{column}
+\begin{column}{0.5\columnwidth}
+\begin{center}
+\includegraphics[width=7.5cm]{../usage_bar_final/cpu_breakdown_dual_core_non_shared_FF.png}
+\label{orgd60b34b}
+\end{center}
+\end{column}
+\end{columns}
+\end{frame}
+\begin{frame}[label={sec:orge7f0ea3}]{Resource Usage}
+\begin{columns}
+\begin{column}{0.5\columnwidth}
+\begin{center}
+\includegraphics[width=7.5cm]{../usage_bar_final/cpu_breakdown_dual_core_shared_no_scoreboard_LUT.png}
+\label{org7cb9aa5}
+\end{center}
+\end{column}
+\begin{column}{0.5\columnwidth}
+\begin{center}
+\includegraphics[width=7.5cm]{../usage_bar_final/cpu_breakdown_dual_core_non_shared_LUT.png}
+\label{orgddd08b5}
+\end{center}
+\end{column}
+\end{columns}
+\end{frame}
+\begin{frame}[label={sec:org7a24acb}]{Resource Usage}
+\begin{columns}
+\begin{column}{0.5\columnwidth}
+\begin{center}
+\includegraphics[width=7.5cm]{../usage_bar_final/cpu_breakdown_dual_core_shared_no_scoreboard_DSP.png}
+\label{org19adb14}
+\end{center}
+\end{column}
+\begin{column}{0.5\columnwidth}
+\begin{center}
+\includegraphics[width=7.5cm]{../usage_bar_final/cpu_breakdown_dual_core_non_shared_DSP.png}
+\label{org00e205e}
+\end{center}
+\end{column}
+\end{columns}
+\end{frame}
+\begin{frame}[label={sec:orgb4f1b97}]{Resource Usage}
+\begin{columns}
+\begin{column}{0.5\columnwidth}
+\begin{center}
+\includegraphics[width=7.5cm]{../usage_bar_final/cpu_breakdown_dual_core_shared_no_scoreboard_BRAM.png}
+\label{orgcfd14be}
+\end{center}
+\end{column}
+\begin{column}{0.5\columnwidth}
+\begin{center}
+\includegraphics[width=7.5cm]{../usage_bar_final/cpu_breakdown_dual_core_non_shared_BRAM.png}
+\label{org9bf2472}
+\end{center}
+\end{column}
+\end{columns}
+\end{frame}
+\begin{frame}[label={sec:org1e73a47}]{Chip Area Usage}
+\begin{columns}
+\begin{column}{0.5\columnwidth}
+\begin{figure}[!htb]
+\centering
+\includegraphics[angle=00,height=7.2cm]{../images/dua_core_shared__no_scoreboard.png}
+\caption{\label{fig:orged1141d}Dual Core CVA6 with Shared FPU (no scoreboard)}
+\end{figure}
+\end{column}
+\begin{column}{0.5\columnwidth}
+\begin{figure}[!htb]
+\centering
+\includegraphics[angle=00,height=7.2cm]{../images/dua_core_shared_scoreboard.png}
+\caption{\label{fig:org7623096}Dual Core CVA6 with Shared FPU (Scoreboard)}
+\end{figure}
+\end{column}
+\end{columns}
+\end{frame}
+\begin{frame}[label={sec:orgdbfab54}]{Chip Area Usage}
+\begin{columns}
+\begin{column}{0.5\columnwidth}
+\begin{figure}[!htb]
+\centering
+\includegraphics[angle=00,height=7.2cm]{../images/Single_core.png}
+\caption{\label{fig:org88adcec}Baseline Single Core}
+\end{figure}
+\end{column}
+\begin{column}{0.5\columnwidth}
+\begin{figure}[!htb]
+\centering
+\includegraphics[angle=00,height=7.2cm]{../images/dual_core_non_shared.png}
+\caption{\label{fig:org8030c09}Dual Core with Individual FPU}
+\end{figure}
+\end{column}
+\end{columns}
+\end{frame}
+\begin{frame}[label={sec:org92ef06c}]{Tradeoff Performance/Resource}
+\framesubtitle{FPU Intensive Benchmarks}
+\begin{center}
+\includegraphics[angle=0,width=15.0cm]{../violin_plots/EP_resource_violin.png}
+\label{orgd3186bb}
+\end{center}
+\end{frame}
+\begin{frame}[label={sec:org54e98b6}]{Tradeoff Performance/Resource}
+\framesubtitle{FPU Intensive Benchmarks}
+\begin{center}
+\includegraphics[angle=0,width=15.0cm]{../violin_plots/BT_resource_violin.png}
+\label{org2e0368e}
+\end{center}
+\end{frame}
+\begin{frame}[label={sec:orgfa620b2}]{Tradeoff Performance/Resource}
+\framesubtitle{FPU Intensive Benchmarks}
+\begin{center}
+\includegraphics[angle=0,width=15.0cm]{../violin_plots/SP_resource_violin.png}
+\label{org1bcb2a2}
+\end{center}
+\end{frame}
+\begin{frame}[label={sec:orga4da7bf}]{Tradeoff Performance/Resource}
+\framesubtitle{FPU Intensive Benchmarks}
+\begin{center}
+\includegraphics[angle=0,width=15.0cm]{../violin_plots/LU_resource_violin.png}
+\label{orgc2796b4}
+\end{center}
+\end{frame}
+\begin{frame}[label={sec:orgb778998}]{Tradeoff Performance/Resource}
+\framesubtitle{Cache Intensive Benchmarks}
+\begin{center}
+\includegraphics[angle=0,width=15.0cm]{../violin_plots/IS_resource_violin.png}
+\label{org4263c1e}
+\end{center}
+\end{frame}
+\begin{frame}[label={sec:orgeb77ea7}]{}
+\frametitle{}
+
+\begin{huge}
+\begin{center}
+
+\textbf{\textcolor{ao-english}{Thank you!}}
+\end{center}
+\end{huge}
+
+\begin{center}
+\textbf{hanan.quispecondori@ip-paris.fr}
+
+\hspace{2.5cm}
+
+\scriptsize{\textcolor{ao-english}{This work is being supported by the \textbf{BENAGIL TEAM}}}
+\end{center}
+
+\begin{multicols}{2}
+
+\begin{figure}
+    \centering
+    \includegraphics[width=5cm]{figures/inria_logo.png}
+\end{figure}
+
+\columnbreak
+
+\begin{figure}
+    \centering
+    \includegraphics[width=1.5cm]{figures/logo_TSP.png}
+\end{figure}
+
+\end{multicols}
+\end{frame}
+\end{document}

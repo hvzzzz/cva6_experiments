@@ -1,0 +1,771 @@
+#+title:Ressource sharing of dual-core CVA6 SoC
+:properties:
+#+language: en
+#+exclude_tags: journal code noexport
+#+date: March, 2027
+#+BEAMER_HEADER: \title[Ressource sharing of dual-core CVA6 SoC]{Ressource sharing of dual-core CVA6 SoC}
+#+latex_header: \usepackage[style=apa,backend=bibtex]{biblatex}
+#+LATEX_HEADER: \definecolor{purple_plain}{RGB}{94,129,172}
+#+LATEX_HEADER: \definecolor{grey}{RGB}{51, 63, 72}
+#+LATEX_HEADER: \definecolor{DodgerBlue4}{RGB}{16, 78, 139}
+#+LATEX_HEADER: \definecolor{PaleGreen1}{RGB}{154, 255, 154}
+#+LATEX_HEADER: \definecolor{darkskyblue}{RGB}{0, 103, 165}
+#+LATEX_HEADER: \definecolor{darkgreen}{RGB}{0,128,0}
+#+LATEX_HEADER: \definecolor{amaranth}{rgb}{0.9, 0.17,0.31}
+#+LATEX_HEADER: \definecolor{ao-english}{rgb}{0.0,0.5, 0.0}
+#+LATEX_HEADER: \usepackage{amsmath,amsfonts,amssymb,amsthm,enumerate,multirow,array,graphicx,lscape,lastpage,mathabx,csquotes}
+#+LATEX_HEADER: \usetheme{Madrid}
+#+LATEX_HEADER: \usepackage{fontawesome}
+#+LaTeX_HEADER: \hypersetup{linktoc = all, colorlinks = true, urlcolor = DodgerBlue4, citecolor = PaleGreen1, linkcolor = black}
+#+LATEX_HEADER: \usefonttheme{professionalfonts}
+#+LATEX_HEADER: \usepackage{tikz}
+#+LATEX_HEADER: \usetikzlibrary{calc}
+#+LATEX_HEADER: \usepackage{subfig}
+#+LATEX_HEADER: \captionsetup[figure]{labelformat=empty}
+#+LATEX_HEADER: \usecolortheme{seahorse}
+#+LATEX_HEADER: \usepackage{appendixnumberbeamer}
+#+LATEX_HEADER: \title[]{Customization of the CVA6 core}
+#+LATEX_HEADER: \author[Hanan Quispe] % (optional)
+#+LATEX_HEADER: {\textbf{Hanan Quispe}\inst{1}}
+#+LATEX_HEADER: \institute[]
+#+LATEX_HEADER: {\inst{1}%
+#+LATEX_HEADER: 	Institut Polytechnique de Paris}
+#+LATEX_HEADER: \titlegraphic {
+#+LATEX_HEADER: \begin{tikzpicture}[overlay,remember picture]
+#+LATEX_HEADER:     \node[left=0.7cm] at (current page.340){
+#+LATEX_HEADER:         \includegraphics[width=1.8cm]{figures/logo_ip.png}};
+#+LATEX_HEADER:     \node[right=0.7cm] at (current page.200){
+#+LATEX_HEADER:         \includegraphics[width=1.5cm]{figures/logo_TSP.png}};
+#+LATEX_HEADER: \end{tikzpicture}
+#+LATEX_HEADER: }
+#+OPTIONS: num:nil toc:nil todo:nil title:nil author:nil H:2
+# #+REVEAL_TRANS: Slide
+# #+REVEAL_INIT_OPTIONS: width:"100%", height:"100%", margin: 0.1, minScale:1, maxScale:1, slideNumber:true
+# #+REVEAL_THEME: Serif
+# #+BIND: org-beamer-frame-default-options "allowframebreaks"
+#+LaTeX_CLASS: beamer
+#+LaTeX_CLASS_OPTIONS: [bigger]
+#+LATEX_CLASS_OPTIONS: [aspectratio=1610]
+:end:
+#+begin_export latex
+\begin{frame}
+    \titlepage
+\end{frame}
+\begin{frame}{Outline}
+        \tableofcontents[hideallsubsections]
+\end{frame}
+
+\AtBeginSection[]
+{
+  \begin{frame}
+    \frametitle{Outline}
+    \tableofcontents[currentsection,hideallsubsections]
+  \end{frame}
+}
+#+end_export
+* Motivation :noexport:
+** Why CPU Architecture Research?
+*** Column 1 :BMCOL:
+:PROPERTIES:
+:BEAMER_col: 0.3
+:END:
+- Every square millimeter of silicon increases the cost of production.
+- *Performance / Area ratio* is very important.
+
+#+attr_org: :width 500
+#+name: fig:openhw
+#+attr_latex: :width 4.5cm :options angle=0 :placement [!htb]
+[[./figures/wafer-silicium-inge.png]]
+
+*** Column 2 :BMCOL:
+:PROPERTIES:
+:BEAMER_col: 0.7
+:END:
+
+#+attr_org: :width 500
+#+name: fig:openhw
+#+attr_latex: :width 10cm :options angle=0 :placement [!htb]
+[[./figures/wafer_price.png]]
+
+** The CVA6 Core :B_frame:
+:PROPERTIES:
+:BEAMER_env: frame
+:END:
+#+BEAMER: \framesubtitle{A 6-stage RISC-V Open-Source core}
+*** Column 1 :BMCOL:
+:PROPERTIES:
+:BEAMER_col: 0.3
+:END:
+
+- \small Industry Standard: CVA6 is an open source, single-issue, in-order design maintained by the OpenHW Foundation (with Thales).
+- \small Local Implementation: Internal dual-core prototype developed by the Inria Benagil team for FPGA deployment.
+- \small 6 stages: PC Generation, Instruction Fetch, Instruction Decode, Issue Stage, Execute Stage, Commit Stage.
+
+*** Column 2 :BMCOL:
+:PROPERTIES:
+:BEAMER_col: 0.7
+:END:
+
+#+attr_org: :width 500
+#+name: fig:openhw
+#+attr_latex: :width 4.0cm :options angle=0 :placement [!htb]
+[[./figures/openhw.png]]
+
+#+attr_org: :width 500
+#+name: fig:inria
+#+attr_latex: :width 10.0cm :options angle=0 :placement [!htb]
+[[./figures/cva6_block_diagram.png]]
+
+** The CVA6 Core :B_frame:
+:PROPERTIES:
+:BEAMER_env: frame
+:END:
+#+BEAMER: \framesubtitle{Benagil Team's Dual Core Version}
+#+attr_org: :width 500
+#+name: fig:dualcore
+#+attr_latex: :width 12.5cm :options trim=0 0 50 0, clip :placement [H]
+[[./figures/multicore_cva6.pdf]]
+
+** The CVA6 Core :B_frame:
+:PROPERTIES:
+:BEAMER_env: frame
+:END:
+#+BEAMER: \framesubtitle{Sharing functional units to reduce area}
+#+attr_org: :width 500
+#+name: fig:dualcore
+#+attr_latex: :width 13.0cm :options trim=0 0 0 0, clip :placement [H]
+[[./figures/multicore_cva6_next.pdf]]
+** Why Share the FPU? :B_frame:
+:PROPERTIES:
+:BEAMER_env: frame
+:END:
+#+BEAMER: \framesubtitle{A documented problem}
+#+attr_org: :width 500
+#+name: fig:fpu_paper
+#+attr_latex: :width 6.6cm :options trim=0 0 0 0, clip :placement [H]
+#+caption: Chip Area Usage of the RI5CY Core with TP-FPU (Mach et al., 2021)
+[[./figures/fpu_paper.png]]
+
+** Why Share the FPU? :B_frame:
+:PROPERTIES:
+:BEAMER_env: frame
+:END:
+#+BEAMER: \framesubtitle{Not a new idea. However...}
+#+attr_org: :width 500
+#+name: fig:amd
+#+attr_latex: :width 6.6cm :options trim=0 0 0 0, clip :placement [H]
+#+caption: AMD Bulldozer (Rodrigues et al., 2014)
+[[./figures/amd.png]]
+
+** The CVA6 Core Remains Underexplored :B_frame:
+:PROPERTIES:
+:BEAMER_env: frame
+:END:
+*** Research Question :B_exampleblock:
+:PROPERTIES:
+:BEAMER_env: exampleblock
+:END:
+
+- \small How does the sharing of the FPU between two CVA6 cores affect the trade-off between hardware area efficiency and multi-core performance?
+
+  We expect:
+  - The CVA6 is an in-order processor so we don't expect a performance drop.
+  - Reduced area usage
+  - More complex routing
+
+* Performance and Resource Usage Measurement :noexport:
+** How do We Measure Performance? :B_frame:
+:PROPERTIES:
+:BEAMER_env: frame
+:END:
+#+BEAMER: \framesubtitle{What do we measure?}
+\small We evaluate performance using well-known workloads: UnixBench and the NAS Parallel Benchmarks (NPB). For each benchmark, we also measure instructions per cycle (/IPC/).
+
+      #+begin_equation
+#+begin_split
+$IPC = \frac{\text{Number of Instructions}}{\text{Number of cycles}}$
+#+end_split
+#+end_equation
+
+- \small Hardware performance counters. /Dual Core/ available performance counters:
+  - Number of Instructions
+  - Number of cycles
+   
+- \small Benchmark scores:
+  - \small NPB: *Mop/s* (Millions of Operations per Second).
+  - \small Unixbench: Loops per second *(lps)*, *KB/sec*, and *operations per second*.
+  - \small Unixbench: Executed concurrently on both cores using /taskset/.
+
+** How do We Measure Resource Usage? :B_frame:
+:PROPERTIES:
+:BEAMER_env: frame
+:END:
+*** Column 1 :BMCOL:
+:PROPERTIES:
+:BEAMER_col: 0.6
+:END:
+#+attr_org: :width 500
+#+name: fig:pynq
+#+attr_latex: :width 7.5cm :options angle=0 :placement [!htb]
+#+caption: Zynq-7000 SoC
+[[./figures/PL_block.png]]
+*** Column 2 :BMCOL:
+:PROPERTIES:
+:BEAMER_col: 0.4
+:END:
+\footnotesize The SoC (System on a chip) is mapped onto the FPGA’s programmable logic, utilizing the following hardware resources to implement the CVA6 design:
+
+- \footnotesize Look Up Tables (*LUT*) for combinatorial logic.
+- \footnotesize Flip Flops (*FF*) for state storage
+- \footnotesize Block Random Access Memory (*BRAM*) for fast on-chip memory
+- \footnotesize Digital Signal Processor (*DSP*) for high-performance math calculations
+
+** How do We Measure Resource Usage? :B_frame:
+:PROPERTIES:
+:BEAMER_env: frame
+:END:
+#+BEAMER: \framesubtitle{A real life view of Look up Tables and Flip Flops}
+
+#+attr_org: :width 500
+#+name: fig:pynq
+#+attr_latex: :width 15cm :options angle=0 :placement [!htb]
+#+caption: Inside FPGA view of LUT and FF
+[[./figures/lut_ff_fpga_view.png]]
+
+** How do We Measure Resource Usage? :B_frame:
+:PROPERTIES:
+:BEAMER_env: frame
+:END:
+#+BEAMER: \framesubtitle{A real life view of Digital Signal Processors and Block RAMs}
+*** Column 1 :BMCOL:
+:PROPERTIES:
+:BEAMER_col: 0.5
+:END:
+#+attr_org: :width 100
+#+name: fig:inria
+#+attr_latex: :height 6.8cm :options angle=0 :placement [!htb]
+#+caption: Inside FPGA view of a DSP
+[[./figures/dsp_fpga_view.png]]
+
+*** Column 2 :BMCOL:
+:PROPERTIES:
+:BEAMER_col: 0.5
+:END:
+
+#+attr_org: :width 100
+#+name: fig:openhw
+#+attr_latex: :height 6.8cm :options angle=0 :placement [!htb]
+#+caption: Inside FPGA view of a Block RAM
+[[./figures/bram_fpga_view.png]]
+
+** How do We Measure Resource Usage? :B_frame:
+:PROPERTIES:
+:BEAMER_env: frame
+:END:
+#+attr_org: :width 500
+#+name: fig:stages_next
+#+attr_latex: :width 15cm :options trim=10 270 10 15, clip :placement [H]
+[[./figures/cva6_stages_annotated.pdf]]
+* Sharing the FPU :noexport:
+** Starting Point :B_frame:
+:PROPERTIES:
+:BEAMER_env: frame
+:END:
+#+BEAMER: \framesubtitle{From two Individual FPUs}
+#+attr_org: :width 500
+#+name: fig:sea_wires
+#+attr_latex: :width \textwidth :placement [H]
+#+caption: Schematic Diagram of Our Parallel Architecture
+[[./figures/sea_wires.png]]
+** Final Implementation :B_frame:
+:PROPERTIES:
+:BEAMER_env: frame
+:END:
+#+BEAMER: \framesubtitle{To One Shared FPU}
+#+attr_org: :width 500
+#+name: fig:diagram_shared
+#+attr_latex: :width \textwidth :placement [H]
+#+caption: Schematic Diagram of Our Shared FPU Architecture
+[[./figures/shared_fpu_schematic.png]]
+
+** The Arbitrer :B_frame:
+:PROPERTIES:
+:BEAMER_env: frame
+:END:
+#+attr_org: :width 500
+#+name: fig:diagram_shared
+#+attr_latex: :width 12cm  :placement [H]
+[[./figures/shared_fpu_diagram_annotated.pdf]]
+** Data Hazards :B_frame:
+:PROPERTIES:
+:BEAMER_env: frame
+:END:
+#+BEAMER: \framesubtitle{Lost transactions}
+*** Column 1 :BMCOL:
+:PROPERTIES:
+:BEAMER_col: 0.5
+:END:
+# \footnotesize *Lost transactions*
+#+attr_org: :width 500
+#+name: fig:lost_transactions
+#+attr_latex: :width 8.0cm :options trim=0 7cm 0 4cm, :placement [!htb]
+[[./figures/lost_transaction_annotated.pdf]]
+
+\footnotesize What happened?
+
+\footnotesize The FPU can take only 1 transaction at a given cycle so the following scenario can happen:
+
+- \footnotesize Cycle T: Core 0 sends \texttt{trans\_id} 0
+- \footnotesize Cycle T: Core 1 sends \texttt{trans\_id} 9.
+- \footnotesize Cycle T+1: Only \texttt{trans\_id} 9 or 0 made it to the FPU.
+
+*** Column 2 :BMCOL:
+:PROPERTIES:
+:BEAMER_col: 0.5
+:END:
+\footnotesize *The solution:*
+
+#+attr_org: :width 500
+#+name: fig:lost_transactions
+#+attr_latex: :width 7.0cm :options trim=0 0 8cm 0, :placement [!htb]
+[[./figures/petit_scoreboard_annotated.pdf]]
+
+** Data Hazards :B_frame:
+:PROPERTIES:
+:BEAMER_env: frame
+:END:
+#+BEAMER: \framesubtitle{Ghost transactions}
+*** Column 1 :BMCOL:
+:PROPERTIES:
+:BEAMER_col: 0.6
+:END:
+#+attr_org: :width 500
+#+name: fig:ghost_transactions
+#+attr_latex: :width 10.0cm :options trim=0 7cm 0 0cm, :placement [!htb]
+[[./figures/ghost_transaction_annotated.pdf]]
+
+\footnotesize What happened?
+
+\footnotesize The system scoreboard received a transaction that belongs to another core:
+
+*** Column 2 :BMCOL:
+:PROPERTIES:
+:BEAMER_col: 0.4
+:END:
+\footnotesize *The solution:*
+
+#+attr_org: :width 500
+#+name: fig:lost_transactions
+#+attr_latex: :width 5.0cm :placement [!htb]
+[[./figures/output_buffer.png]]
+
+* Experiments :noexport:
+** Experiment List :B_frame:
+:PROPERTIES:
+:BEAMER_env: frame
+:END:
+To investigate the effects of sharing the floating-point unit (FPU) within a dual-core CVA6 architecture, the following experimental procedures were conducted.
+#+label: tab:baseline_parameters
+#+attr_latex: :environment tabular :width \textwidth :align llll
+|---------------------------+-------+--------+------------|
+| *Experiment*                | *Cores* | *Preset* | *Shared FPU* |
+|---------------------------+-------+--------+------------|
+| Single Core Small Presets |     1 | pynq   | no         |
+|---------------------------+-------+--------+------------|
+| Single Core Baseline      |     1 | zcu104 | no         |
+|---------------------------+-------+--------+------------|
+| Dual Core Non Shared FPU  |     2 | zcu104 | no         |
+|---------------------------+-------+--------+------------|
+| Dual Core Shared FPU      |     2 | zcu104 | yes        |
+|---------------------------+-------+--------+------------|
+
+For all experiments both performance and resource usage metrics were recorded using the benchmarking framework developed in the first half of this research project.
+
+** Experimental Setup
+
+#+attr_org: :width 500
+#+name: fig:super-kirby
+#+attr_latex: :width 10.0cm :options angle=0 :placement [!htb]
+#+caption: CVA6 /Dual Core/ deployment on a ZCU104 FPGA (A.K.A /super kirby/)
+[[./figures/super-kirby.jpeg]]
+
+* Results
+** Performance Analysis :B_frame:
+:PROPERTIES:
+:BEAMER_env: frame
+:END:
+#+BEAMER: \framesubtitle{FPU Intensive Benchmarks}
+*** Column 1 :BMCOL:
+:PROPERTIES:
+:BEAMER_col: 0.5
+:END:
+#+attr_org: :width 500
+#+name: fig:LU
+#+attr_latex: :width 7.5cm :placement [!htb]
+[[../benchmark_plots/LU_comparison.png]]
+
+*** Column 2 :BMCOL:
+:PROPERTIES:
+:BEAMER_col: 0.5
+:END:
+#+attr_org: :width 500
+#+name: fig:BT
+#+attr_latex: :width 7.5cm :placement [!htb]
+[[../benchmark_plots/BT_comparison.png]]
+
+** Performance Analysis :B_frame:
+:PROPERTIES:
+:BEAMER_env: frame
+:END:
+#+BEAMER: \framesubtitle{Cache Intensive Benchmarks}
+*** Column 1 :BMCOL:
+:PROPERTIES:
+:BEAMER_col: 0.5
+:END:
+#+attr_org: :width 500
+#+name: fig:FT
+#+attr_latex: :width 7.5cm :placement [!htb]
+[[../benchmark_plots/IS_comparison.png]]
+
+*** Column 2 :BMCOL:
+:PROPERTIES:
+:BEAMER_col: 0.5
+:END:
+#+attr_org: :width 500
+#+name: fig:IS
+#+attr_latex: :width 7.5cm :placement [!htb]
+[[../benchmark_plots/FT_comparison.png]]
+** Performance Analysis :B_frame:
+:PROPERTIES:
+:BEAMER_env: frame
+:END:
+#+BEAMER: \framesubtitle{FPU + Cache}
+*** Column 1 :BMCOL:
+:PROPERTIES:
+:BEAMER_col: 0.5
+:END:
+#+attr_org: :width 500
+#+name: fig:CG
+#+attr_latex: :width 7.5cm :placement [!htb]
+[[../benchmark_plots/CG_comparison.png]]
+
+*** Column 2 :BMCOL:
+:PROPERTIES:
+:BEAMER_col: 0.5
+:END:
+#+attr_org: :width 500
+#+name: fig:IS
+#+attr_latex: :width 7.5cm :placement [!htb]
+[[../benchmark_plots/MG_comparison.png]]
+** Performance Analysis :B_frame:
+:PROPERTIES:
+:BEAMER_env: frame
+:END:
+#+BEAMER: \framesubtitle{Perfect Scaling}
+
+*** Column 1 :BMCOL:
+:PROPERTIES:
+:BEAMER_col: 0.5
+:END:
+#+attr_org: :width 500
+#+name: fig:FT
+#+attr_latex: :width 7.5cm :placement [!htb]
+[[../unixbench_plots/Arithmetic_Int_comparison.png]]
+
+*** Column 2 :BMCOL:
+:PROPERTIES:
+:BEAMER_col: 0.5
+:END:
+#+attr_org: :width 500
+#+name: fig:IS
+#+attr_latex: :width 7.5cm :placement [!htb]
+[[../unixbench_plots/Arithmetic_Double_comparison.png]]
+
+** Performance Analysis :B_frame:
+:PROPERTIES:
+:BEAMER_env: frame
+:END:
+#+BEAMER: \framesubtitle{The Bottlenecks}
+*** Column 1 :BMCOL:
+:PROPERTIES:
+:BEAMER_col: 0.5
+:END:
+#+attr_org: :width 500
+#+name: fig:FT
+#+attr_latex: :width 7.5cm :placement [!htb]
+[[../unixbench_plots/Whetstone_comparison.png]]
+
+*** Column 2 :BMCOL:
+:PROPERTIES:
+:BEAMER_col: 0.5
+:END:
+#+attr_org: :width 500
+#+name: fig:IS
+#+attr_latex: :width 7.5cm :placement [!htb]
+[[../unixbench_plots/Dhrystone_comparison.png]]
+
+** Performance Analysis :noexport:B_frame:
+:PROPERTIES:
+:BEAMER_env: frame
+:END:
+#+BEAMER: \framesubtitle{What Happened with Whetstone?}
+
+#+attr_org: :width 500
+#+name: fig:pynq
+#+attr_latex: :width 15cm :options angle=0 :placement [!htb]
+[[./figures/Whetstone.png]]
+
+** Performance Analysis :B_frame:
+:PROPERTIES:
+:BEAMER_env: frame
+:END:
+#+BEAMER: \framesubtitle{System Resilience}
+*** Column 1 :BMCOL:
+:PROPERTIES:
+:BEAMER_col: 0.5
+:END:
+#+attr_org: :width 500
+#+name: fig:context
+#+attr_latex: :width 7.5cm :placement [!htb]
+[[../unixbench_plots/Context_Switching_comparison.png]]
+
+*** Column 2 :BMCOL:
+:PROPERTIES:
+:BEAMER_col: 0.5
+:END:
+#+attr_org: :width 500
+#+name: fig:syscall_exec
+#+attr_latex: :width 7.5cm :placement [!htb]
+[[../unixbench_plots/Syscall_Exec_comparison.png]]
+
+** Resource Usage :B_frame:
+:PROPERTIES:
+:BEAMER_env: frame
+:END:
+*** Column 1 :BMCOL:
+:PROPERTIES:
+:BEAMER_col: 0.5
+:END:
+#+attr_org: :width 500
+#+name: fig:FT
+#+attr_latex: :width 7.5cm :placement [!htb]
+[[../usage_bar_final/cpu_breakdown_dual_core_shared_no_scoreboard_FF.png]]
+
+*** Column 2 :BMCOL:
+:PROPERTIES:
+:BEAMER_col: 0.5
+:END:
+#+attr_org: :width 500
+#+name: fig:IS
+#+attr_latex: :width 7.5cm :placement [!htb]
+[[../usage_bar_final/cpu_breakdown_dual_core_non_shared_FF.png]]
+
+** Resource Usage :B_frame:
+:PROPERTIES:
+:BEAMER_env: frame
+:END:
+*** Column 1 :BMCOL:
+:PROPERTIES:
+:BEAMER_col: 0.5
+:END:
+#+attr_org: :width 500
+#+name: fig:FT
+#+attr_latex: :width 7.5cm :placement [!htb]
+[[../usage_bar_final/cpu_breakdown_dual_core_shared_no_scoreboard_LUT.png]]
+
+*** Column 2 :BMCOL:
+:PROPERTIES:
+:BEAMER_col: 0.5
+:END:
+#+attr_org: :width 500
+#+name: fig:IS
+#+attr_latex: :width 7.5cm :placement [!htb]
+[[../usage_bar_final/cpu_breakdown_dual_core_non_shared_LUT.png]]
+
+** Resource Usage :B_frame:
+:PROPERTIES:
+:BEAMER_env: frame
+:END:
+*** Column 1 :BMCOL:
+:PROPERTIES:
+:BEAMER_col: 0.5
+:END:
+#+attr_org: :width 500
+#+name: fig:FT
+#+attr_latex: :width 7.5cm :placement [!htb]
+[[../usage_bar_final/cpu_breakdown_dual_core_shared_no_scoreboard_DSP.png]]
+
+*** Column 2 :BMCOL:
+:PROPERTIES:
+:BEAMER_col: 0.5
+:END:
+#+attr_org: :width 500
+#+name: fig:IS
+#+attr_latex: :width 7.5cm :placement [!htb]
+[[../usage_bar_final/cpu_breakdown_dual_core_non_shared_DSP.png]]
+** Resource Usage :B_frame:
+:PROPERTIES:
+:BEAMER_env: frame
+:END:
+*** Column 1 :BMCOL:
+:PROPERTIES:
+:BEAMER_col: 0.5
+:END:
+#+attr_org: :width 500
+#+name: fig:FT
+#+attr_latex: :width 7.5cm :placement [!htb]
+[[../usage_bar_final/cpu_breakdown_dual_core_shared_no_scoreboard_BRAM.png]]
+
+*** Column 2 :BMCOL:
+:PROPERTIES:
+:BEAMER_col: 0.5
+:END:
+#+attr_org: :width 500
+#+name: fig:IS
+#+attr_latex: :width 7.5cm :placement [!htb]
+[[../usage_bar_final/cpu_breakdown_dual_core_non_shared_BRAM.png]]
+
+** Chip Area Usage :B_frame:
+:PROPERTIES:
+:BEAMER_env: frame
+:END:
+*** Column 1 :BMCOL:
+:PROPERTIES:
+:BEAMER_col: 0.5
+:END:
+
+#+attr_org: :width 500
+#+name: fig:super-kirby
+#+attr_latex: :height 7.2cm :options angle=00 :placement [!htb]
+#+caption: Dual Core CVA6 with Shared FPU (no scoreboard)
+[[../images/dua_core_shared__no_scoreboard.png]]
+
+*** Column 2 :BMCOL:
+:PROPERTIES:
+:BEAMER_col: 0.5
+:END:
+#+attr_org: :width 500
+#+name: fig:super-kirby
+#+attr_latex: :height 7.2cm :options angle=00 :placement [!htb]
+#+caption: Dual Core CVA6 with Shared FPU (Scoreboard)
+[[../images/dua_core_shared_scoreboard.png]]
+
+** Chip Area Usage :B_frame:
+:PROPERTIES:
+:BEAMER_env: frame
+:END:
+*** Column 1 :BMCOL:
+:PROPERTIES:
+:BEAMER_col: 0.5
+:END:
+
+#+attr_org: :width 500
+#+name: fig:super-kirby
+#+attr_latex: :height 7.2cm :options angle=00 :placement [!htb]
+#+caption: Baseline Single Core
+[[../images/Single_core.png]]
+
+*** Column 2 :BMCOL:
+:PROPERTIES:
+:BEAMER_col: 0.5
+:END:
+#+attr_org: :width 500
+#+name: fig:super-kirby
+#+attr_latex: :height 7.2cm :options angle=00 :placement [!htb]
+#+caption: Dual Core with Individual FPU
+[[../images/dual_core_non_shared.png]]
+** Tradeoff Performance/Resource
+#+BEAMER: \framesubtitle{FPU Intensive Benchmarks}
+#+attr_org: :width 500
+#+name: fig:super-kirby
+#+attr_latex: :width 15.0cm :options angle=0 :placement [!htb]
+[[../violin_plots/EP_resource_violin.png]]
+** Tradeoff Performance/Resource
+#+BEAMER: \framesubtitle{FPU Intensive Benchmarks}
+#+attr_org: :width 500
+#+name: fig:super-kirby
+#+attr_latex: :width 15.0cm :options angle=0 :placement [!htb]
+[[../violin_plots/BT_resource_violin.png]]
+** Tradeoff Performance/Resource
+#+BEAMER: \framesubtitle{FPU Intensive Benchmarks}
+#+attr_org: :width 500
+#+name: fig:super-kirby
+#+attr_latex: :width 15.0cm :options angle=0 :placement [!htb]
+[[../violin_plots/SP_resource_violin.png]]
+** Tradeoff Performance/Resource
+#+BEAMER: \framesubtitle{FPU Intensive Benchmarks}
+#+attr_org: :width 500
+#+name: fig:super-kirby
+#+attr_latex: :width 15.0cm :options angle=0 :placement [!htb]
+[[../violin_plots/LU_resource_violin.png]]
+** Tradeoff Performance/Resource
+#+BEAMER: \framesubtitle{Cache Intensive Benchmarks}
+#+attr_org: :width 500
+#+name: fig:super-kirby
+#+attr_latex: :width 15.0cm :options angle=0 :placement [!htb]
+[[../violin_plots/IS_resource_violin.png]]
+* Contributions :noexport:
+** Contributions :B_frame:
+:PROPERTIES:
+:BEAMER_env: frame
+:END:
+*Dual-Core CVA6 Prototype*
+- Designed and validated a functional, dual-core architecture featuring a custom Shared FPU and Round-Robin arbiter.
+*Performance & Resource Metrics*
+- Developed an evaluation framework to accurately correlate real-time system performance (IPC, Mop/s) with physical FPGA resource utilization.
+*Area-Efficiency Validation*
+- Empirically demonstrated that FPU sharing improves performance-per-area, achieving significant silicon reductions without sacrificing throughput in real-life conditions.
+
+* Conclusions :noexport:
+** Conclusions :B_frame:
+:PROPERTIES:
+:BEAMER_env: frame
+:END:
+
+*Shared FPUs create compute bottlenecks*
+- NPB and UnixBench results provide strong evidence of the advantages of the shared FPU over the non-shared FPU. However, there are some cases where performance decreases.
+
+*Private FPUs restore scaling but inflate area*
+- Independent units eliminate structural hazards but add a $\backsim 10k$ LUT penalty to the execute footprint
+
+*Arbitration complexity erodes register savings*
+- Managing a shared FPU consumes more Execute-stage Flip-Flops (6,730) than simply instantiating two private units (5,436).
+
+*  :B_frame:
+:PROPERTIES:
+:BEAMER_env: frame
+:END:
+#+begin_export latex
+\frametitle{}
+
+\begin{huge}
+\begin{center}
+
+\textbf{\textcolor{ao-english}{Thank you!}}
+\end{center}
+\end{huge}
+
+\begin{center}
+\textbf{hanan.quispecondori@ip-paris.fr}
+
+\hspace{2.5cm}
+
+\scriptsize{\textcolor{ao-english}{This work is being supported by the \textbf{BENAGIL TEAM}}}
+\end{center}
+
+\begin{multicols}{2}
+
+\begin{figure}
+    \centering
+    \includegraphics[width=5cm]{figures/inria_logo.png}
+\end{figure}
+
+\columnbreak
+
+\begin{figure}
+    \centering
+    \includegraphics[width=1.5cm]{figures/logo_TSP.png}
+\end{figure}
+
+\end{multicols}
+#+end_export

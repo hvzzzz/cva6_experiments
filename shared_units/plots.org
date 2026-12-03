@@ -1,0 +1,1829 @@
+#+title: Plots
+* NPB
+
+#+begin_src jupyter-python :results output drawer :exports results
+import re
+import os
+import glob
+import matplotlib.pyplot as plt
+import numpy as np
+
+# Directories containing multiple experiment runs (e.g., NPB_1.txt ... NPB_20.txt)
+# Add or remove entries here to dynamically update the generated plots
+LOG_DIRS = [
+    "./benchmarks/single_core/NPB_results/",
+    "./benchmarks/dual_core_non_shared/NPB_results/",
+    "./benchmarks/dual_core_shared_scoreboard/NPB_results/",
+    "./benchmarks/dual_core_shared_no_scoreboard/NPB_results/"
+]
+
+# Labels for the X-axis (must match LOG_DIRS order; auto-generated if omitted/mismatched)
+EXP_LABELS = [
+    "Single Core",
+    "Dual Core\nNon Shared FPU",
+    "Dual Core Shared FPU\n(Scoreboard)",
+    "Dual Core Shared FPU\n(No Scoreboard)"
+]
+
+# Regex patterns to extract data
+RE_BENCHMARK = re.compile(r"NPB_([A-Z0-9]+)_[A-Z0-9]+")
+RE_IPC = re.compile(r"\[PAPI\] IPC:\s+([\d\.]+)")
+RE_MOPS = re.compile(r"Mop/s total\s+=\s+([\d\.]+)")
+
+
+def natural_sort_key(path):
+    """Sorts filenames containing numbers naturally (e.g., NPB_2.txt before NPB_10.txt)."""
+    return [int(part) if part.isdigit() else part.lower()
+            for part in re.split(r"(\d+)", os.path.basename(path))]
+
+
+def resolve_labels(log_dirs, custom_labels):
+    """Ensures label count matches directory count, falling back to folder names if needed."""
+    if len(log_dirs) == len(custom_labels):
+        return custom_labels
+
+    print("Warning: EXP_LABELS length does not match LOG_DIRS. Auto-generating labels from folder names.")
+    labels = []
+    for d in log_dirs:
+        norm = os.path.normpath(d)
+        parts = norm.split(os.sep)
+        name = parts[-2] if len(parts) >= 2 and parts[-1].lower() == "npb_results" else parts[-1]
+        words = name.replace("_", " ").title().split()
+        mid = max(1, len(words) // 2)
+        labels.append(" ".join(words[:mid]) + ("\n" + " ".join(words[mid:]) if len(words) > 1 else ""))
+    return labels
+
+
+def parse_single_log(filepath):
+    """Parses a single NPB log file and returns {benchmark: {'mops': float|None, 'ipc': float|None}}."""
+    results = {}
+    with open(filepath, 'r') as f:
+        content = f.read()
+
+    test_blocks = content.split(">>>BEGIN_TEST|")
+
+    for block in test_blocks[1:]:
+        bench_match = RE_BENCHMARK.match(block)
+        if not bench_match:
+            continue
+
+        benchmark_name = bench_match.group(1)
+        ipc_match = RE_IPC.search(block)
+        mops_match = RE_MOPS.search(block)
+
+        results[benchmark_name] = {
+            'ipc': float(ipc_match.group(1)) if ipc_match else None,
+            'mops': float(mops_match.group(1)) if mops_match else None
+        }
+
+    return results
+
+
+def parse_log_directories(dir_paths):
+    """
+    Aggregates all .txt log files inside each directory and computes
+    (median, min, max) per benchmark for each configuration.
+    """
+    num_exps = len(dir_paths)
+    raw_data = {}
+
+    for exp_idx, dir_path in enumerate(dir_paths):
+        if not os.path.isdir(dir_path):
+            print(f"Warning: Directory '{dir_path}' not found. Skipping.")
+            continue
+
+        log_files = sorted(
+            glob.glob(os.path.join(dir_path, "*.txt")),
+            key=natural_sort_key
+        )
+
+        if not log_files:
+            print(f"Warning: No .txt files found in '{dir_path}'.")
+            continue
+
+        print(f"  [{exp_idx + 1}/{num_exps}] Found {len(log_files)} log files in '{dir_path}'")
+
+        for filepath in log_files:
+            file_results = parse_single_log(filepath)
+
+            for benchmark_name, metrics in file_results.items():
+                if benchmark_name not in raw_data:
+                    raw_data[benchmark_name] = {
+                        'mops': [[] for _ in range(num_exps)],
+                        'ipc': [[] for _ in range(num_exps)]
+                    }
+
+                if metrics['mops'] is not None:
+                    raw_data[benchmark_name]['mops'][exp_idx].append(metrics['mops'])
+                if metrics['ipc'] is not None:
+                    raw_data[benchmark_name]['ipc'][exp_idx].append(metrics['ipc'])
+
+    aggregated_data = {}
+    for benchmark_name, metrics in raw_data.items():
+        aggregated_data[benchmark_name] = {
+            'mops': [_compute_stats(vals) for vals in metrics['mops']],
+            'ipc': [_compute_stats(vals) for vals in metrics['ipc']]
+        }
+
+    return aggregated_data
+
+
+def _compute_stats(values):
+    """Returns (median, min, max) as floats, or (0.0, 0.0, 0.0) if no valid runs exist."""
+    if not values:
+        return (0.0, 0.0, 0.0)
+    arr = np.array(values, dtype=float)
+    return (float(np.median(arr)), float(np.min(arr)), float(np.max(arr)))
+
+
+def generate_plots(data, labels):
+    """Generates and saves a dual-axis plot with median bars/points and min-max error bars."""
+    x = np.arange(len(labels))
+    width = 0.42
+    fig_width = max(8, len(labels) * 2.3)
+
+    os.makedirs("benchmark_plots", exist_ok=True)
+
+    for benchmark, metrics in data.items():
+        mops_stats = metrics['mops']
+        ipc_stats = metrics['ipc']
+
+        mops_med = np.array([s[0] for s in mops_stats])
+        mops_min = np.array([s[1] for s in mops_stats])
+        mops_max = np.array([s[2] for s in mops_stats])
+
+        ipc_med = np.array([s[0] for s in ipc_stats])
+        ipc_min = np.array([s[1] for s in ipc_stats])
+        ipc_max = np.array([s[2] for s in ipc_stats])
+
+        if np.sum(mops_med) == 0 and np.sum(ipc_med) == 0:
+            print(f"Skipping {benchmark} (No valid data/All segfaults)")
+            continue
+
+        # Asymmetric error bars: [median - min, max - median]
+        mops_yerr = [
+            np.maximum(0.0, mops_med - mops_min),
+            np.maximum(0.0, mops_max - mops_med)
+        ]
+        ipc_yerr = [
+            np.maximum(0.0, ipc_med - ipc_min),
+            np.maximum(0.0, ipc_max - ipc_med)
+        ]
+
+        fig, ax1 = plt.subplots(figsize=(fig_width, 9))
+
+        # --- Left Y-Axis: Mop/s (Median Bar + Min/Max Whiskers) ---
+        color1 = 'tab:blue'
+        ax1.set_xlabel('Experiments', fontweight='bold')
+        ax1.set_ylabel('Mop/s total', color=color1, fontweight='bold')
+
+        bars = ax1.bar(
+            x, mops_med, width,
+            yerr=mops_yerr,
+            color=color1, alpha=0.72,
+            error_kw={
+                'ecolor': '#0d3b66',
+                'elinewidth': 1.8,
+                'capsize': 6,
+                'capthick': 1.8
+            },
+            label='Mop/s',
+            zorder=2
+        )
+        ax1.tick_params(axis='y', labelcolor=color1)
+        ax1.set_xticks(x)
+        ax1.set_xticklabels(labels)
+
+        max_mops_upper = np.max(mops_max) if np.max(mops_max) > 0 else 1.0
+        ax1.set_ylim(0, max_mops_upper * 1.22)
+
+        # Annotate only the median value cleanly above the upper error cap
+        for i, bar in enumerate(bars):
+            if mops_med[i] > 0:
+                ax1.text(
+                    bar.get_x() + bar.get_width() / 2,
+                    mops_max[i] + (max_mops_upper * 0.02),
+                    f"{mops_med[i]:.2f}",
+                    ha='center', va='bottom',
+                    color=color1, fontsize=9, fontweight='bold'
+                )
+
+        # --- Right Y-Axis: IPC (Median Line + Min/Max Whiskers) ---
+        ax2 = ax1.twinx()
+        color2 = 'tab:orange'
+        ax2.set_ylabel('PAPI IPC', color=color2, fontweight='bold')
+
+        ax2.errorbar(
+            x, ipc_med, yerr=ipc_yerr,
+            fmt='-o', color=color2,
+            ecolor='#9c4200', elinewidth=1.5, capsize=5, capthick=1.5,
+            linewidth=2, markersize=7,
+            label='PAPI IPC',
+            zorder=4
+        )
+        ax2.tick_params(axis='y', labelcolor=color2)
+
+        max_ipc_upper = np.max(ipc_max) if np.max(ipc_max) > 0 else 1.0
+        ax2.set_ylim(0, max_ipc_upper * 1.25)
+
+        for i, val in enumerate(ipc_med):
+            if val > 0:
+                ax2.text(
+                    x[i],
+                    ipc_max[i] + (max_ipc_upper * 0.025),
+                    f"{val:.4f}",
+                    ha='center', va='bottom',
+                    color=color2, fontsize=9, fontweight='bold'
+                )
+
+        handles1, labels1 = ax1.get_legend_handles_labels()
+        handles2, labels2 = ax2.get_legend_handles_labels()
+        ax1.legend(handles1 + handles2, labels1 + labels2, loc='upper right', framealpha=0.9)
+
+        plt.title(f'NPB Benchmark: {benchmark}', fontweight='bold', fontsize=14)
+        ax1.grid(axis='y', linestyle='--', alpha=0.5, zorder=1)
+
+        filename = f"benchmark_plots/{benchmark}_comparison.png"
+        fig.tight_layout()
+        plt.savefig(filename, dpi=300)
+        plt.close()
+
+        print(f"Generated {filename}")
+
+
+if __name__ == "__main__":
+    print("Parsing log directories...")
+    active_labels = resolve_labels(LOG_DIRS, EXP_LABELS)
+    benchmark_data = parse_log_directories(LOG_DIRS)
+
+    print("Generating plots...")
+    generate_plots(benchmark_data, active_labels)
+    print("Done! Check the 'benchmark_plots' directory.")
+#+end_src
+
+#+RESULTS:
+:results:
+#+begin_exampleParsing log directories...
+  [1/4] Found 10 log files in './benchmarks/single_core/NPB_results/'
+  [2/4] Found 20 log files in './benchmarks/dual_core_non_shared/NPB_results/'
+  [3/4] Found 10 log files in './benchmarks/dual_core_shared_scoreboard/NPB_results/'
+  [4/4] Found 10 log files in './benchmarks/dual_core_shared_no_scoreboard/NPB_results/'
+Generating plots...
+Generated benchmark_plots/EP_comparison.png
+Generated benchmark_plots/IS_comparison.png
+Generated benchmark_plots/CG_comparison.png
+Generated benchmark_plots/MG_comparison.png
+Generated benchmark_plots/FT_comparison.png
+Generated benchmark_plots/BT_comparison.png
+Generated benchmark_plots/SP_comparison.png
+Generated benchmark_plots/LU_comparison.png
+Done! Check the 'benchmark_plots' directory.
+#+end_example
+:end:
+* Unixbench
+#+begin_src jupyter-python :results output drawer :exports results
+import re
+import os
+import glob
+import matplotlib.pyplot as plt
+import numpy as np
+
+# --- CONFIGURATION ---
+
+# Directories containing multiple UnixBench experiment runs (e.g., unixbench_1.txt ... unixbench_10.txt)
+# Add or remove entries here to dynamically update the generated plots
+LOG_DIRS = [
+    "./benchmarks/single_core/unixbench_results/",
+    "./benchmarks/dual_core_non_shared/unixbench_results/",
+    "./benchmarks/dual_core_shared_scoreboard/unixbench_results/",
+    "./benchmarks/dual_core_shared_no_scoreboard/unixbench_results/"
+]
+
+# Labels for the X-axis (must match LOG_DIRS order; auto-generated if omitted/mismatched)
+EXP_LABELS = [
+    "Single Core",
+    "Dual Core\nNon Shared FPU",
+    "Dual Core Shared FPU\n(Scoreboard)",
+    "Dual Core Shared FPU\n(No Scoreboard)"
+]
+
+
+def natural_sort_key(path):
+    """Sorts filenames containing numbers naturally (e.g., unixbench_2.txt before unixbench_10.txt)."""
+    return [int(part) if part.isdigit() else part.lower()
+            for part in re.split(r"(\d+)", os.path.basename(path))]
+
+
+def resolve_labels(log_dirs, custom_labels):
+    """Ensures label count matches directory count, falling back to folder names if needed."""
+    if len(log_dirs) == len(custom_labels):
+        return custom_labels
+
+    print("Warning: EXP_LABELS length does not match LOG_DIRS. Auto-generating labels from folder names.")
+    labels = []
+    for d in log_dirs:
+        norm = os.path.normpath(d)
+        parts = norm.split(os.sep)
+        name = parts[-2] if len(parts) >= 2 and "results" in parts[-1].lower() else parts[-1]
+        words = name.replace("_", " ").title().split()
+        mid = max(1, len(words) // 2)
+        labels.append(" ".join(words[:mid]) + ("\n" + " ".join(words[mid:]) if len(words) > 1 else ""))
+    return labels
+
+
+def format_score(val):
+    """Formats benchmark scores compactly based on magnitude."""
+    if val >= 1000:
+        return f"{int(round(val)):,}"
+    if val >= 10:
+        return f"{val:.1f}"
+    return f"{val:.2f}"
+
+
+def parse_single_unixbench_log(filepath):
+    """
+    Parses a single UnixBench log file and returns:
+    {benchmark_name: {'core_scores': list[float], 'total_score': float, 'ipc': float|None, 'unit': str}}
+    """
+    results = {}
+    with open(filepath, 'r') as f:
+        content = f.read()
+
+    test_blocks = content.split(">>>BEGIN_TEST|")
+
+    for block in test_blocks[1:]:  # Skip metadata header
+        lines = block.splitlines()
+        if not lines:
+            continue
+
+        benchmark_name = lines[0].strip()
+
+        # Split block into core-specific sections based on "--- Core X ---"
+        core_sections = re.split(r"--- Core \d+ ---", block)
+        sections_to_parse = core_sections[1:] if len(core_sections) > 1 else [core_sections[0]]
+
+        core_scores = []
+        total_ipc = 0.0
+        ipc_cores = 0
+        valid_cores = 0
+        unit = ""
+
+        for section in sections_to_parse:
+            counts = re.findall(r"COUNT\|([\d\.]+)\|.*?\|(.+)", section)
+            ipcs = re.findall(r"\[PAPI\] IPC:\s+([\d\.]+)", section)
+
+            if not counts and not ipcs:
+                continue
+
+            if counts:
+                core_avg_score = sum(float(c[0]) for c in counts) / len(counts)
+                core_scores.append(core_avg_score)
+                unit = counts[0][1].strip()
+
+            if ipcs:
+                core_avg_ipc = sum(float(i) for i in ipcs) / len(ipcs)
+                total_ipc += core_avg_ipc
+                ipc_cores += 1
+
+            valid_cores += 1
+
+        if valid_cores == 0:
+            continue
+
+        results[benchmark_name] = {
+            'core_scores': core_scores,
+            'total_score': sum(core_scores) if core_scores else None,
+            'ipc': (total_ipc / ipc_cores) if ipc_cores > 0 else None,
+            'unit': unit
+        }
+
+    return results
+
+
+def _compute_stats(values):
+    """Returns (median, min, max) as floats, or (0.0, 0.0, 0.0) if no valid runs exist."""
+    if not values:
+        return (0.0, 0.0, 0.0)
+    arr = np.array(values, dtype=float)
+    return (float(np.median(arr)), float(np.min(arr)), float(np.max(arr)))
+
+
+def parse_unixbench_directories(dir_paths):
+    """
+    Aggregates all .txt log files inside each directory and computes
+    median, min, and max statistics per benchmark across runs.
+    """
+    num_exps = len(dir_paths)
+    raw_data = {}
+
+    for exp_idx, dir_path in enumerate(dir_paths):
+        if not os.path.isdir(dir_path):
+            print(f"Warning: Directory '{dir_path}' not found. Skipping.")
+            continue
+
+        log_files = sorted(
+            glob.glob(os.path.join(dir_path, "*.txt")),
+            key=natural_sort_key
+        )
+
+        if not log_files:
+            print(f"Warning: No .txt files found in '{dir_path}'.")
+            continue
+
+        print(f"  [{exp_idx + 1}/{num_exps}] Found {len(log_files)} log files in '{dir_path}'")
+
+        for filepath in log_files:
+            file_results = parse_single_unixbench_log(filepath)
+
+            for benchmark_name, metrics in file_results.items():
+                if benchmark_name not in raw_data:
+                    raw_data[benchmark_name] = {
+                        'core_runs': [[] for _ in range(num_exps)],
+                        'total_runs': [[] for _ in range(num_exps)],
+                        'ipc_runs': [[] for _ in range(num_exps)],
+                        'unit': ""
+                    }
+
+                if metrics['unit']:
+                    raw_data[benchmark_name]['unit'] = metrics['unit']
+
+                if metrics['core_scores']:
+                    raw_data[benchmark_name]['core_runs'][exp_idx].append(metrics['core_scores'])
+                if metrics['total_score'] is not None:
+                    raw_data[benchmark_name]['total_runs'][exp_idx].append(metrics['total_score'])
+                if metrics['ipc'] is not None:
+                    raw_data[benchmark_name]['ipc_runs'][exp_idx].append(metrics['ipc'])
+
+    aggregated_data = {}
+    for benchmark_name, metrics in raw_data.items():
+        total_stats = [_compute_stats(vals) for vals in metrics['total_runs']]
+        ipc_stats = [_compute_stats(vals) for vals in metrics['ipc_runs']]
+
+        # Compute median per-core contribution scaled to match the true total median height
+        scaled_core_layers = []
+        for exp_idx, runs in enumerate(metrics['core_runs']):
+            if not runs:
+                scaled_core_layers.append([])
+                continue
+
+            max_c = max(len(r) for r in runs)
+            padded = [r + [0.0] * (max_c - len(r)) for r in runs]
+            core_meds = [float(np.median([r[c] for r in padded])) for c in range(max_c)]
+
+            true_total_med = total_stats[exp_idx][0]
+            sum_core_meds = sum(core_meds)
+            if sum_core_meds > 0 and true_total_med > 0:
+                scale = true_total_med / sum_core_meds
+                core_meds = [m * scale for m in core_meds]
+
+            scaled_core_layers.append(core_meds)
+
+        aggregated_data[benchmark_name] = {
+            'core_scores': scaled_core_layers,
+            'total_stats': total_stats,
+            'ipc_stats': ipc_stats,
+            'unit': metrics['unit']
+        }
+
+    return aggregated_data
+
+
+def generate_plots(data, labels):
+    """Generates and saves a dual-axis plot with median stacked core bars and min-max error bars."""
+    x = np.arange(len(labels))
+    width = 0.42
+    fig_width = max(8.5, len(labels) * 2.4)
+
+    output_dir = "unixbench_plots"
+    os.makedirs(output_dir, exist_ok=True)
+
+    for benchmark, metrics in data.items():
+        score_layers_per_exp = metrics['core_scores']
+        total_stats = metrics['total_stats']  # list of (median, min, max)
+        ipc_stats = metrics['ipc_stats']      # list of (median, min, max)
+        unit = metrics['unit']
+
+        score_med = np.array([s[0] for s in total_stats])
+        score_min = np.array([s[1] for s in total_stats])
+        score_max = np.array([s[2] for s in total_stats])
+
+        ipc_med = np.array([s[0] for s in ipc_stats])
+        ipc_min = np.array([s[1] for s in ipc_stats])
+        ipc_max = np.array([s[2] for s in ipc_stats])
+
+        if np.sum(score_med) == 0 and np.sum(ipc_med) == 0:
+            print(f"Skipping {benchmark} (No valid data)")
+            continue
+
+        # Asymmetric error bars: [median - min, max - median]
+        score_yerr = [
+            np.maximum(0.0, score_med - score_min),
+            np.maximum(0.0, score_max - score_med)
+        ]
+        ipc_yerr = [
+            np.maximum(0.0, ipc_med - ipc_min),
+            np.maximum(0.0, ipc_max - ipc_med)
+        ]
+
+        fig, ax1 = plt.subplots(figsize=(fig_width, 10))
+
+        # --- Left Y-Axis: Benchmark Score (Stacked Median Bar + Min/Max Whiskers) ---
+        ax1.set_xlabel('Experiments', fontweight='bold')
+        unit_label = f" ({unit})" if unit else ""
+        ax1.set_ylabel(f'Total Score{unit_label}', color='tab:blue', fontweight='bold')
+
+        max_cores = max((len(cores) for cores in score_layers_per_exp), default=1)
+        padded_scores = [cores + [0.0] * (max_cores - len(cores)) for cores in score_layers_per_exp]
+        core_layers = list(map(list, zip(*padded_scores)))
+
+        bottoms = np.zeros(len(labels))
+        colors = plt.cm.Blues(np.linspace(0.5, 0.88, max_cores))
+
+        max_score_upper = np.max(score_max) if np.max(score_max) > 0 else 1.0
+
+        for core_idx, layer in enumerate(core_layers):
+            layer_arr = np.array(layer, dtype=float)
+            bar_label = f'Core {core_idx}' if max_cores > 1 else 'Score'
+            bars = ax1.bar(
+                x, layer_arr, width, bottom=bottoms,
+                color=colors[core_idx], edgecolor='white',
+                label=bar_label, zorder=2
+            )
+
+            # Annotate individual core contribution inside segment if multi-core and tall enough
+            if max_cores > 1:
+                for i, bar in enumerate(bars):
+                    yval = bar.get_height()
+                    if yval > max_score_upper * 0.05:
+                        y_pos = bottoms[i] + (yval / 2)
+                        ax1.text(
+                            bar.get_x() + bar.get_width() / 2, y_pos,
+                            format_score(yval),
+                            ha='center', va='center', color='white',
+                            fontweight='bold', fontsize=8, zorder=3
+                        )
+
+            bottoms += layer_arr
+
+        # Overlay asymmetric min/max error bars anchored at total median height
+        ax1.errorbar(
+            x, score_med, yerr=score_yerr,
+            fmt='none', ecolor='#0d3b66', elinewidth=1.8,
+            capsize=6, capthick=1.8, zorder=4
+        )
+
+        # Annotate only the median value cleanly above the upper error cap
+        for i in range(len(labels)):
+            if score_med[i] > 0:
+                ax1.text(
+                    x[i],
+                    score_max[i] + (max_score_upper * 0.02),
+                    format_score(score_med[i]),
+                    ha='center', va='bottom', color='#0d3b66',
+                    fontweight='bold', fontsize=9, zorder=5
+                )
+
+        ax1.tick_params(axis='y', labelcolor='tab:blue')
+        ax1.set_xticks(x)
+        ax1.set_xticklabels(labels)
+        ax1.set_ylim(0, max_score_upper * 1.25)
+
+        # --- Right Y-Axis: IPC (Median Line + Min/Max Whiskers) ---
+        ax2 = ax1.twinx()
+        color2 = 'tab:orange'
+        ax2.set_ylabel('Average System PAPI IPC', color=color2, fontweight='bold')
+
+        ax2.errorbar(
+            x, ipc_med, yerr=ipc_yerr,
+            fmt='-o', color=color2,
+            ecolor='#9c4200', elinewidth=1.5, capsize=5, capthick=1.5,
+            linewidth=2, markersize=7,
+            label='Avg System IPC',
+            zorder=5
+        )
+        ax2.tick_params(axis='y', labelcolor=color2)
+
+        max_ipc_upper = np.max(ipc_max) if np.max(ipc_max) > 0 else 1.0
+        ax2.set_ylim(0, max_ipc_upper * 1.28)
+
+        for i, val in enumerate(ipc_med):
+            if val > 0:
+                ax2.text(
+                    x[i],
+                    ipc_max[i] + (max_ipc_upper * 0.025),
+                    f"{val:.4f}",
+                    ha='center', va='bottom', color=color2,
+                    fontweight='bold', fontsize=9, zorder=6
+                )
+
+        handles1, labels1 = ax1.get_legend_handles_labels()
+        handles2, labels2 = ax2.get_legend_handles_labels()
+        ax1.legend(handles1 + handles2, labels1 + labels2, loc='upper left', framealpha=0.9)
+
+        safe_bench_name = re.sub(r"[^\w\-]+", "_", benchmark).strip("_")
+        plt.title(f'UnixBench: {benchmark}', fontweight='bold', fontsize=14)
+        ax1.grid(axis='y', linestyle='--', alpha=0.5, zorder=1)
+
+        filename = f"{output_dir}/{safe_bench_name}_comparison.png"
+        fig.tight_layout()
+        plt.savefig(filename, dpi=300)
+        plt.close()
+
+        print(f"Generated {filename}")
+
+
+if __name__ == "__main__":
+    print("Parsing UnixBench log directories...")
+    active_labels = resolve_labels(LOG_DIRS, EXP_LABELS)
+    benchmark_data = parse_unixbench_directories(LOG_DIRS)
+
+    print("Generating plots...")
+    generate_plots(benchmark_data, active_labels)
+    print("Done! Check the 'unixbench_plots' directory.")
+#+end_src
+
+#+RESULTS:
+:results:
+#+begin_exampleParsing UnixBench log directories...
+  [1/4] Found 10 log files in './benchmarks/single_core/unixbench_results/'
+  [2/4] Found 10 log files in './benchmarks/dual_core_non_shared/unixbench_results/'
+  [3/4] Found 10 log files in './benchmarks/dual_core_shared_scoreboard/unixbench_results/'
+  [4/4] Found 10 log files in './benchmarks/dual_core_shared_no_scoreboard/unixbench_results/'
+Generating plots...
+Generated unixbench_plots/Arithmetic_Overhead_comparison.png
+Generated unixbench_plots/Arithmetic_Register_comparison.png
+Generated unixbench_plots/Arithmetic_Short_comparison.png
+Generated unixbench_plots/Arithmetic_Int_comparison.png
+Generated unixbench_plots/Dhrystone_comparison.png
+Generated unixbench_plots/Arithmetic_Double_comparison.png
+Generated unixbench_plots/Whetstone_comparison.png
+Generated unixbench_plots/Syscall_Mix_comparison.png
+Generated unixbench_plots/Syscall_GetPID_comparison.png
+Generated unixbench_plots/Syscall_Exec_comparison.png
+Generated unixbench_plots/Pipe_Throughput_comparison.png
+Generated unixbench_plots/Context_Switching_comparison.png
+Done! Check the 'unixbench_plots' directory.
+#+end_example
+:end:
+* Usage Summary
+#+begin_src jupyter-python
+import os
+import re
+import pandas as pd
+
+# -----------------------------------------------------------------------------
+# 1. SETUP
+# -----------------------------------------------------------------------------
+report_dir = "./reports/"
+output_csv = "./usage_summary_count.csv"
+
+# -----------------------------------------------------------------------------
+# 2. HIERARCHY-AWARE PARSING FUNCTION
+# -----------------------------------------------------------------------------
+def parse_vivado_report(file_path):
+    if not os.path.exists(file_path):
+        print(f"Error: {file_path} not found.")
+        return {}
+
+    raw_data = {}
+    path_stack = []
+
+    with open(file_path, 'r') as f:
+        for line in f:
+            if "| " not in line: continue
+            parts = line.split('|')
+            if len(parts) < 12: continue
+
+            raw_instance = parts[1]
+
+            # Calculate indentation by counting leading spaces
+            indent = len(raw_instance) - len(raw_instance.lstrip())
+
+            # Clean up the name (remove spaces and Vivado's duplicate module tags in parentheses)
+            clean_name = raw_instance.strip()
+            if "(" in clean_name:
+                clean_name = clean_name.split("(")[0].strip()
+
+            if not clean_name: continue
+
+            # Maintain the hierarchy stack based on indentation
+            while path_stack and path_stack[-1][1] >= indent:
+                path_stack.pop()
+
+            path_stack.append((clean_name, indent))
+
+            # Create a unique path key like "cpu_0/gen_one_core[0].i_cva6/ex_stage_i"
+            full_path = "/".join([p[0] for p in path_stack])
+
+            try:
+                metrics = {
+                    "LUT": int(parts[3].strip()),
+                    "FF":  int(parts[7].strip()),
+                    "BRAM": int(parts[8].strip()),
+                    "DSP": int(parts[11].strip())
+                }
+                raw_data[full_path] = metrics
+            except (ValueError, IndexError):
+                continue
+
+    return raw_data
+
+# -----------------------------------------------------------------------------
+# 3. DYNAMIC STAGE AGGREGATION
+# -----------------------------------------------------------------------------
+def calculate_stages_flat(raw_data, experiment_name):
+
+    # Helper function to find all paths ending with a specific pattern and sum them
+    def get_sum(pattern, metric):
+        total = 0
+        prog = re.compile(pattern)
+        for path, metrics in raw_data.items():
+            # Ensure we only match exactly the modules we want at the end of the path
+            if prog.match(path):
+                total += metrics.get(metric, 0)
+        return total
+
+    row_data = {"Experiment": experiment_name.replace(".rpt", "")}
+    metrics_list = ["LUT", "FF", "BRAM", "DSP"]
+
+    for metric in metrics_list:
+
+        # --- TOP LEVEL TOTALS ---
+        # Get the absolute highest usage in the file (The SoC wrapper)
+        soc_total = max([m.get(metric, 0) for m in raw_data.values()], default=0)
+
+        # Get the total footprint of the entire Core Complex (everything inside cpu_0)
+        cpu_0_total = get_sum(r"^.*cpu_0$", metric)
+
+        # Uncore is simply whatever is left over outside of cpu_0
+        uncore_val = max(0, soc_total - cpu_0_total)
+
+        row_data[f"SoC_Total_{metric}"] = soc_total
+        row_data[f"Uncore_{metric}"] = uncore_val
+
+        # --- PIPELINE STAGES (Aggregated across all cores) ---
+
+        # 1. FETCH (Frontend + I-Cache instances)
+        fetch_val = get_sum(r".*/i_frontend$", metric) + get_sum(r".*i_cva6_icache$", metric)
+
+        # 2. DECODE
+        decode_val = get_sum(r".*/id_stage_i$", metric)
+
+        # 6. COMMIT (Scoreboard)
+        commit_val = get_sum(r".*/i_scoreboard$", metric)
+
+        # 3. ISSUE (Must subtract Scoreboard to prevent double-counting)
+        issue_total = get_sum(r".*/issue_stage_i$", metric)
+        issue_net = max(0, issue_total - commit_val)
+
+        # 5. MEMORY (LSU + Subsystem D-Cache)
+        lsu_val = get_sum(r".*/lsu_i$", metric)
+        dcache_val = get_sum(r".*gen_cache_hpd\.i_cva6_hpdcache_subsystem$", metric)
+        memory_val = lsu_val + dcache_val
+
+        # 4. EXECUTE (Core Execute stages - LSU + Shared/Private FPUs)
+        # Because LSU is inside ex_stage_i, we must subtract it out
+        core_ex_total = get_sum(r".*/ex_stage_i$", metric)
+
+        # Grab FPUs from outside the core wrappers based on the architectural config
+        private_fpus = get_sum(r".*gen_no_shared_fpu.*fpu_i$", metric)
+        shared_fpu = get_sum(r".*gen_shared_fpu\.shared_i$", metric)
+
+        execute_net = max(0, core_ex_total - lsu_val) + private_fpus + shared_fpu
+
+        # --- WRITE TO LEGACY COLUMNS ---
+        row_data[f"S1_Fetch_{metric}"] = fetch_val
+        row_data[f"S2_Decode_{metric}"] = decode_val
+        row_data[f"S3_Issue_Net_{metric}"] = issue_net
+        row_data[f"S4_Execute_Net_{metric}"] = execute_net
+        row_data[f"S5_Memory_Total_{metric}"] = memory_val
+        row_data[f"S6_Commit_{metric}"] = commit_val
+
+        # --- INTEGRITY CHECKS ---
+        sum_stages = (fetch_val + decode_val + issue_net +
+                      execute_net + memory_val + commit_val)
+
+        # Delta = cpu_0 - Sum of its internal stages
+        # (Captures glue logic inside cpu_0 like debug modules, arbiters, etc.)
+        remainder = cpu_0_total - sum_stages
+
+        row_data[f"Sum_Stages_{metric}"] = sum_stages
+        row_data[f"Remainder_{metric}"] = remainder
+
+    return row_data
+
+# -----------------------------------------------------------------------------
+# 4. MAIN LOOP
+# -----------------------------------------------------------------------------
+all_rows = []
+print(f"Reading from: {report_dir}")
+
+for filename in sorted(os.listdir(report_dir)):
+    if filename.endswith(".rpt"):
+        path = os.path.join(report_dir, filename)
+
+        print(f"Parsing {filename}...")
+        raw_metrics = parse_vivado_report(path)
+        clean_row = calculate_stages_flat(raw_metrics, filename)
+        all_rows.append(clean_row)
+
+if all_rows:
+    df = pd.DataFrame(all_rows)
+    df.to_csv(output_csv, index=False)
+    print(f"\nSuccess. Parsed {len(all_rows)} files.")
+    print(f"Data saved to: {output_csv}")
+
+    # -----------------------------------------------------------------------------
+    # 5. NEW INTEGRITY REPORT
+    # -----------------------------------------------------------------------------
+    print("\n" + "="*60)
+    print("FINAL INTEGRITY CHECK (cpu_0 vs Pipeline Stages)")
+    print("="*60)
+
+    for metric in ["LUT", "FF", "BRAM", "DSP"]:
+        rem_col = f"Remainder_{metric}"
+        tolerance = 500 if metric in ["LUT", "FF"] else 0
+
+        errors = df[abs(df[rem_col]) > tolerance]
+
+        if errors.empty:
+            print(f"[{metric}] Status: PERFECT MATCH")
+        else:
+            print(f"[{metric}] Status: Small Mismatch (cpu_0 Glue Logic)")
+            print(f"    Avg cpu_0 Unaccounted: {errors[rem_col].mean():.2f}")
+        print("-" * 60)
+else:
+    print("No .rpt files found in directory.")
+#+end_src
+
+#+RESULTS:
+:results:
+#+begin_exampleReading from: ./reports/
+Parsing dual_core_non_shared.rpt...
+Parsing dual_core_shared_no_scoreboard.rpt...
+Parsing dual_core_shared_scoreboard.rpt...
+Parsing single_core.rpt...
+
+Success. Parsed 4 files.
+Data saved to: ./usage_summary_count.csv
+
+============================================================
+FINAL INTEGRITY CHECK (cpu_0 vs Pipeline Stages)
+============================================================
+[LUT] Status: Small Mismatch (cpu_0 Glue Logic)
+    Avg cpu_0 Unaccounted: 3752.25
+------------------------------------------------------------
+[FF] Status: Small Mismatch (cpu_0 Glue Logic)
+    Avg cpu_0 Unaccounted: 4822.25
+------------------------------------------------------------
+[BRAM] Status: PERFECT MATCH
+------------------------------------------------------------
+[DSP] Status: PERFECT MATCH
+------------------------------------------------------------
+#+end_example
+:end:
+
+* Bar-graph
+
+#+begin_src jupyter-python
+import pandas as pd
+import matplotlib.pyplot as plt
+import numpy as np
+import os
+
+# -----------------------------------------------------------------------------
+# 1. CONFIGURATION
+# -----------------------------------------------------------------------------
+STAGES_CSV = "usage_summary_count.csv"
+OUTPUT_DIR = "usage_bar_final"
+
+if not os.path.exists(OUTPUT_DIR):
+    os.makedirs(OUTPUT_DIR)
+
+# Disable LaTeX for rendering speed
+plt.rc('text', usetex=False)
+plt.rc('font', family='serif')
+plt.rcParams['figure.dpi'] = 300
+
+# -----------------------------------------------------------------------------
+# 2. DATA LOADING
+# -----------------------------------------------------------------------------
+if not os.path.exists(STAGES_CSV):
+    print(f"Error: {STAGES_CSV} not found. Please run the parser script first.")
+    exit()
+
+df_stages = pd.read_csv(STAGES_CSV)
+
+# -----------------------------------------------------------------------------
+# 3. PLOTTING LOGIC
+# -----------------------------------------------------------------------------
+metrics = ['LUT', 'FF', 'BRAM', 'DSP']
+
+# Colors
+colors_stages = ['#2c5985', '#4e79a7', '#5f9ed1', '#59a14f', '#8cd17d', '#f28e2b']
+
+map_stages = [
+    ("Fetch", "S1_Fetch_{m}"),
+    ("Decode", "S2_Decode_{m}"),
+    ("Issue", "S3_Issue_Net_{m}"),
+    ("Execute", "S4_Execute_Net_{m}"),
+    ("Memory", "S5_Memory_Total_{m}"),
+    ("Commit", "S6_Commit_{m}"),
+]
+
+# Loop through every experiment in the CSV
+for idx, row_stages in df_stages.iterrows():
+    exp_name = row_stages['Experiment']
+    print(f"\nProcessing Experiment: {exp_name}")
+
+    for metric in metrics:
+        soc_total = float(row_stages.get(f'SoC_Total_{metric}', 0))
+        if soc_total == 0: continue
+
+        # --- 1. AGGREGATE DATA ---
+
+        # CPU Core Breakdown
+        core_vals = []
+        core_labels = []
+        core_total = 0
+        for name, col_fmt in map_stages:
+            v = float(row_stages.get(col_fmt.format(m=metric), 0))
+            # Add to list (Reverse order for Bar chart: Fetch at Top)
+            core_vals.insert(0, v)
+            core_labels.insert(0, name)
+            core_total += v
+
+        curr_colors_stages = colors_stages[::-1]
+
+        # Skip if there's no data for this core metric
+        if core_total == 0: continue
+
+        # --- 2. PLOT SETUP ---
+        fig, ax = plt.subplots(figsize=(8, 8))
+
+        # Add experiment name to the title
+        fig.suptitle(f"{exp_name}\nCPU Complex Breakdown: {metric}", fontsize=14, fontweight='bold')
+
+        # --- 3. DRAW BAR ---
+        y_pos = np.arange(len(core_vals))
+
+        bars = ax.barh(y_pos, core_vals, align='center', color=curr_colors_stages, height=0.6)
+
+        ax.set_yticks(y_pos)
+        ax.set_yticklabels(core_labels, fontsize=11, fontweight='bold')
+        ax.set_xlabel('Count', fontsize=11)
+        ax.set_title("Includes Shared Units", fontsize=12)
+
+        max_bar = max(core_vals) if core_vals else 1
+        for i, bar in enumerate(bars):
+            width = bar.get_width()
+            pct_of_core = (width / core_total) * 100 if core_total > 0 else 0
+
+            label_text = f"{int(width)}\n({pct_of_core:.1f}%)"
+
+            # Position the text inside or outside the bar based on width
+            if width < (max_bar * 0.15):
+                x_pos = width + (max_bar * 0.02)
+                align = 'left'
+                color = 'black'
+            else:
+                x_pos = width / 2
+                align = 'center'
+                color = 'white'
+
+            ax.text(x_pos, bar.get_y() + bar.get_height()/2, label_text,
+                     ha=align, va='center', color=color, fontsize=9, fontweight='bold')
+
+        # Clean up borders
+        ax.spines['top'].set_visible(False)
+        ax.spines['right'].set_visible(False)
+
+        plt.tight_layout()
+
+        # Include experiment name in output filename
+        save_path = os.path.join(OUTPUT_DIR, f"cpu_breakdown_{exp_name}_{metric}.png")
+        plt.savefig(save_path, bbox_inches='tight')
+        print(f"  -> Generated: {save_path}")
+        plt.close()
+
+print(f"\nSuccess. Final Horizontal plots saved to {OUTPUT_DIR}")
+#+end_src
+
+#+RESULTS:
+:results:
+#+begin_example
+Processing Experiment: dual_core_non_shared
+  -> Generated: usage_bar_final/cpu_breakdown_dual_core_non_shared_LUT.png
+  -> Generated: usage_bar_final/cpu_breakdown_dual_core_non_shared_FF.png
+  -> Generated: usage_bar_final/cpu_breakdown_dual_core_non_shared_BRAM.png
+  -> Generated: usage_bar_final/cpu_breakdown_dual_core_non_shared_DSP.png
+
+Processing Experiment: dual_core_shared_no_scoreboard
+  -> Generated: usage_bar_final/cpu_breakdown_dual_core_shared_no_scoreboard_LUT.png
+  -> Generated: usage_bar_final/cpu_breakdown_dual_core_shared_no_scoreboard_FF.png
+  -> Generated: usage_bar_final/cpu_breakdown_dual_core_shared_no_scoreboard_BRAM.png
+  -> Generated: usage_bar_final/cpu_breakdown_dual_core_shared_no_scoreboard_DSP.png
+
+Processing Experiment: dual_core_shared_scoreboard
+  -> Generated: usage_bar_final/cpu_breakdown_dual_core_shared_scoreboard_LUT.png
+  -> Generated: usage_bar_final/cpu_breakdown_dual_core_shared_scoreboard_FF.png
+  -> Generated: usage_bar_final/cpu_breakdown_dual_core_shared_scoreboard_BRAM.png
+  -> Generated: usage_bar_final/cpu_breakdown_dual_core_shared_scoreboard_DSP.png
+
+Processing Experiment: single_core
+  -> Generated: usage_bar_final/cpu_breakdown_single_core_LUT.png
+  -> Generated: usage_bar_final/cpu_breakdown_single_core_FF.png
+  -> Generated: usage_bar_final/cpu_breakdown_single_core_BRAM.png
+  -> Generated: usage_bar_final/cpu_breakdown_single_core_DSP.png
+
+Success. Final Horizontal plots saved to usage_bar_final
+#+end_example
+:end:
+* Module resource summary
+#+begin_src jupyter-python
+import csv
+import re
+from pathlib import Path
+
+report_dir = Path("./reports/")
+output_csv = Path("./usage_summary_count_fpu.csv")
+
+TARGET_PATTERN = re.compile(r"^(gen_no_shared_fpu|gen_shared_fpu)(?:[.\[]|$)")
+
+
+def parse_report(report_path: Path):
+    col_idx = {}
+    matches = []
+    active_parent_indent = None
+
+    with report_path.open("r", encoding="utf-8", errors="replace") as f:
+        for line in f:
+            if not line.lstrip().startswith("|"):
+                continue
+
+            cells = line.strip().strip("|").split("|")
+            if len(cells) < 3:
+                continue
+
+            raw_inst = cells[0]
+            inst = raw_inst.strip()
+            module = cells[1].strip()
+
+            # Detect the hierarchical table header dynamically (handles 7-series & UltraScale+)
+            if inst == "Instance" and module == "Module":
+                col_idx = {}
+                for idx, col in enumerate(cells):
+                    name = col.strip()
+                    if name == "Total LUTs":
+                        col_idx["lut"] = idx
+                    elif name == "FFs":
+                        col_idx["ff"] = idx
+                    elif name == "RAMB36":
+                        col_idx["ramb36"] = idx
+                    elif name == "RAMB18":
+                        col_idx["ramb18"] = idx
+                    elif name.startswith("DSP"):
+                        col_idx["dsp"] = idx
+                active_parent_indent = None
+                continue
+
+            if not col_idx or not inst or inst.startswith("("):
+                continue
+
+            indent = len(raw_inst) - len(raw_inst.lstrip())
+
+            # Skip nested children of an already matched parent instance
+            if active_parent_indent is not None:
+                if indent > active_parent_indent:
+                    continue
+                active_parent_indent = None
+
+            if TARGET_PATTERN.match(inst):
+                active_parent_indent = indent
+                lut = int(cells[col_idx["lut"]].strip())
+                ff = int(cells[col_idx["ff"]].strip())
+                ramb36 = int(cells[col_idx["ramb36"]].strip())
+                ramb18 = int(cells[col_idx["ramb18"]].strip())
+                dsp = int(cells[col_idx["dsp"]].strip())
+                bram = ramb36 + 0.5 * ramb18
+
+                matches.append(
+                    {
+                        "instance": inst,
+                        "module": module,
+                        "lut": lut,
+                        "ff": ff,
+                        "bram": bram,
+                        "dsp": dsp,
+                    }
+                )
+
+    return matches
+
+
+def main():
+    report_files = sorted(
+        p for p in report_dir.iterdir() if p.is_file() and not p.name.startswith(".")
+    )
+
+    rows = []
+    for report_path in report_files:
+        experiment = report_path.stem
+        matches = parse_report(report_path)
+
+        print(f"Experiment: {experiment}")
+        if not matches:
+            print("  [WARNING] No matching instances found.\n")
+            continue
+
+        for m in matches:
+            bram_str = int(m["bram"]) if m["bram"].is_integer() else m["bram"]
+            print(
+                f"  - {m['instance']} ({m['module']}): "
+                f"LUT={m['lut']}, FF={m['ff']}, BRAM={bram_str}, DSP={m['dsp']}"
+            )
+
+        total_lut = sum(m["lut"] for m in matches)
+        total_ff = sum(m["ff"] for m in matches)
+        total_bram = sum(m["bram"] for m in matches)
+        total_dsp = sum(m["dsp"] for m in matches)
+        total_bram_fmt = int(total_bram) if total_bram.is_integer() else total_bram
+
+        print(
+            f"  => Total ({len(matches)} instance(s)): "
+            f"LUT={total_lut}, FF={total_ff}, BRAM={total_bram_fmt}, DSP={total_dsp}\n"
+        )
+
+        rows.append([experiment, total_lut, total_ff, total_bram_fmt, total_dsp])
+
+    with output_csv.open("w", newline="", encoding="utf-8") as f:
+        writer = csv.writer(f)
+        writer.writerow(["Experiment", "LUT", "FF", "BRAM", "DSP"])
+        writer.writerows(rows)
+
+    print(f"Saved {len(rows)} rows to {output_csv}")
+
+
+if __name__ == "__main__":
+    main()
+#+end_src
+
+#+RESULTS:
+:results:
+#+begin_exampleExperiment: dual_core_non_shared
+  - gen_no_shared_fpu.fpu_gen[0].fpu_active_block.fpu_i (SoC_cpu_0_0_fpu_wrap): LUT=11293, FF=2259, BRAM=0, DSP=11
+  - gen_no_shared_fpu.fpu_gen[1].fpu_active_block.fpu_i (SoC_cpu_0_0_fpu_wrap_0): LUT=11318, FF=2261, BRAM=0, DSP=11
+  => Total (2 instance(s)): LUT=22611, FF=4520, BRAM=0, DSP=22
+
+Experiment: dual_core_shared_no_scoreboard
+  - gen_shared_fpu.shared_i (SoC_cpu_0_0_shared_fpu): LUT=12461, FF=2722, BRAM=0, DSP=11
+  => Total (1 instance(s)): LUT=12461, FF=2722, BRAM=0, DSP=11
+
+Experiment: dual_core_shared_scoreboard
+  - gen_shared_fpu.shared_i (SoC_cpu_0_0_shared_fpu): LUT=13064, FF=5817, BRAM=0, DSP=11
+  => Total (1 instance(s)): LUT=13064, FF=5817, BRAM=0, DSP=11
+
+Experiment: single_core
+  - gen_no_shared_fpu.fpu_gen[0].fpu_active_block.fpu_i (SoC_cpu_0_0_fpu_wrap): LUT=11309, FF=2261, BRAM=0, DSP=11
+  => Total (1 instance(s)): LUT=11309, FF=2261, BRAM=0, DSP=11
+
+Saved 4 rows to usage_summary_count_fpu.csv
+#+end_example
+:end:
+* Module NPB violin plot
+#+begin_src jupyter-python
+import csv
+import glob
+import os
+import re
+import matplotlib.pyplot as plt
+from matplotlib.patches import Patch
+import numpy as np
+
+# Directories containing multiple experiment runs (e.g., NPB_1.txt ... NPB_20.txt)
+LOG_DIRS = [
+    "./benchmarks/dual_core_non_shared/NPB_results/",
+    "./benchmarks/dual_core_shared_no_scoreboard/NPB_results/",
+    "./benchmarks/dual_core_shared_scoreboard/NPB_results/",
+    "./benchmarks/single_core/NPB_results/",
+]
+
+# Labels for the legend (must match LOG_DIRS order; auto-generated if omitted/mismatched)
+EXP_LABELS = [
+    "Dual Core\nNon Shared FPU",
+    "Dual Core Shared\n(No Scoreboard)",
+    "Dual Core Shared\n(Scoreboard)",
+    "Single Core",
+]
+
+RESOURCE_CSV = "usage_summary_count_fpu.csv"
+RESOURCES = ["LUT", "FF", "DSP"]
+
+# Regex patterns to extract benchmark name and NPB score
+RE_BENCHMARK = re.compile(r"NPB_([A-Z0-9]+)_[A-Z0-9]+")
+RE_MOPS = re.compile(r"Mop/s total\s+=\s+([\d\.]+)")
+
+
+def extract_exp_key(dir_path):
+    """Extracts the experiment folder name (e.g., 'dual_core_non_shared') from a LOG_DIRS entry."""
+    parts = os.path.normpath(dir_path).split(os.sep)
+    if len(parts) >= 2 and parts[-1].lower() == "npb_results":
+        return parts[-2]
+    return parts[-1]
+
+
+def resolve_labels(log_dirs, custom_labels):
+    """Ensures label count matches directory count, falling back to folder names if needed."""
+    if len(log_dirs) == len(custom_labels):
+        return custom_labels
+
+    print("Warning: EXP_LABELS length does not match LOG_DIRS. Auto-generating labels from folder names.")
+    labels = []
+    for d in log_dirs:
+        name = extract_exp_key(d)
+        words = name.replace("_", " ").title().split()
+        mid = max(1, len(words) // 2)
+        labels.append(" ".join(words[:mid]) + ("\n" + " ".join(words[mid:]) if len(words) > 1 else ""))
+    return labels
+
+
+def load_resource_usage(csv_path):
+    """Reads usage_summary_count_fpu.csv and returns {experiment_key: {resource: float}}."""
+    usage = {}
+    with open(csv_path, mode="r", newline="", encoding="utf-8") as f:
+        for row in csv.DictReader(f):
+            exp_name = row["Experiment"].strip()
+            usage[exp_name] = {
+                res: float(val)
+                for res, val in row.items()
+                if res != "Experiment" and val.strip() != ""
+            }
+    return usage
+
+
+def parse_single_log(filepath):
+    """Parses a single NPB log file and returns {benchmark: mops_float}."""
+    results = {}
+    with open(filepath, "r", encoding="utf-8") as f:
+        content = f.read()
+
+    for block in content.split(">>>BEGIN_TEST|")[1:]:
+        bench_match = RE_BENCHMARK.match(block)
+        mops_match = RE_MOPS.search(block)
+        if bench_match and mops_match:
+            results[bench_match.group(1)] = float(mops_match.group(1))
+
+    return results
+
+
+def parse_log_directories(dir_paths):
+    """Aggregates all Mop/s runs per benchmark across experiment directories."""
+    num_exps = len(dir_paths)
+    raw_data = {}
+
+    for exp_idx, dir_path in enumerate(dir_paths):
+        if not os.path.isdir(dir_path):
+            print(f"Warning: Directory '{dir_path}' not found. Skipping.")
+            continue
+
+        log_files = glob.glob(os.path.join(dir_path, "*.txt"))
+        if not log_files:
+            print(f"Warning: No .txt files found in '{dir_path}'.")
+            continue
+
+        print(f"  [{exp_idx + 1}/{num_exps}] Found {len(log_files)} log files in '{dir_path}'")
+
+        for filepath in log_files:
+            for benchmark_name, mops in parse_single_log(filepath).items():
+                if benchmark_name not in raw_data:
+                    raw_data[benchmark_name] = [[] for _ in range(num_exps)]
+                raw_data[benchmark_name][exp_idx].append(mops)
+
+    return raw_data
+
+
+def _dodge_overlapping_positions(positions, width):
+    """
+    Offsets X positions slightly when multiple experiments share identical or nearly
+    identical resource counts (e.g., DSP = 11) so violins do not overlap.
+    """
+    if len(positions) <= 1:
+        return list(positions)
+
+    order = np.argsort(positions)
+    dodged = np.array(positions, dtype=float)
+
+    clusters = [[order[0]]]
+    for idx in order[1:]:
+        if abs(positions[idx] - positions[clusters[-1][-1]]) < width * 1.05:
+            clusters[-1].append(idx)
+        else:
+            clusters.append([idx])
+
+    for cluster in clusters:
+        if len(cluster) > 1:
+            center = np.mean([positions[i] for i in cluster])
+            offsets = (np.arange(len(cluster)) - (len(cluster) - 1) / 2.0) * (width * 1.1)
+            for idx, offset in zip(cluster, offsets):
+                dodged[idx] = center + offset
+
+    return dodged.tolist()
+
+
+def generate_resource_violin_plots(raw_data, dir_paths, labels, resource_usage, resources=RESOURCES):
+    """Generates a 1x3 subplot violin plot of benchmark score vs. LUT, FF, and DSP."""
+    output_dir = "violin_plots"  # Use "unixbench_plots" in the UnixBench script
+    os.makedirs(output_dir, exist_ok=True)
+
+    exp_keys = [extract_exp_key(d) for d in dir_paths]
+    clean_labels = [lbl.replace("\n", " ") for lbl in labels]
+
+    cmap = plt.get_cmap("tab10")
+    colors = [cmap(i % 10) for i in range(len(dir_paths))]
+
+    for benchmark, metrics in raw_data.items():
+        # Supports both NPB's list-per-experiment format and UnixBench's dict format
+        exp_runs = metrics["runs"] if isinstance(metrics, dict) else metrics
+        unit = metrics.get("unit", "") if isinstance(metrics, dict) else ""
+
+        if all(len(runs) == 0 for runs in exp_runs):
+            print(f"Skipping {benchmark} (no valid data).")
+            continue
+
+        fig, axes = plt.subplots(1, len(resources), figsize=(5.6 * len(resources), 8.5), sharey=True)
+        if len(resources) == 1:
+            axes = [axes]
+
+        for ax, res in zip(axes, resources):
+            valid_entries = []
+            for exp_idx, exp_key in enumerate(exp_keys):
+                runs = exp_runs[exp_idx]
+                if not runs:
+                    continue
+                if exp_key not in resource_usage or res not in resource_usage[exp_key]:
+                    print(f"Warning: '{exp_key}' missing '{res}' in {RESOURCE_CSV}. Skipping.")
+                    continue
+                valid_entries.append((exp_idx, resource_usage[exp_key][res], np.array(runs, dtype=float)))
+
+            if not valid_entries:
+                continue
+
+            raw_x = [entry[1] for entry in valid_entries]
+            x_min, x_max = min(raw_x), max(raw_x)
+            x_span = (x_max - x_min) if x_max > x_min else max(1.0, x_max * 0.2)
+            violin_width = x_span * 0.048
+            plot_x = _dodge_overlapping_positions(raw_x, violin_width)
+
+            for (exp_idx, _, vals), x_pos in zip(valid_entries, plot_x):
+                color = colors[exp_idx]
+
+                if len(vals) >= 2 and np.ptp(vals) > 0:
+                    parts = ax.violinplot(
+                        [vals],
+                        positions=[x_pos],
+                        widths=violin_width,
+                        showmeans=False,
+                        showmedians=True,
+                        showextrema=True,
+                    )
+                    for body in parts["bodies"]:
+                        body.set_facecolor(color)
+                        body.set_edgecolor("black")
+                        body.set_alpha(0.65)
+                        body.set_linewidth(1.0)
+                    for line_key in ("cmedians", "cmins", "cmaxes", "cbars"):
+                        if line_key in parts:
+                            parts[line_key].set_color("black")
+                            parts[line_key].set_linewidth(1.4 if line_key == "cmedians" else 1.0)
+                else:
+                    ax.hlines(
+                        np.median(vals),
+                        x_pos - violin_width * 0.4,
+                        x_pos + violin_width * 0.4,
+                        colors=color,
+                        linewidth=3,
+                    )
+
+                ax.scatter(
+                    np.full_like(vals, x_pos),
+                    vals,
+                    color=color,
+                    edgecolors="black",
+                    linewidth=0.6,
+                    s=24,
+                    alpha=0.9,
+                    zorder=4,
+                )
+
+            unique_ticks = sorted(set(raw_x))
+            ax.set_xticks(unique_ticks)
+            ax.set_xticklabels(
+                [f"{int(t):,}" if t.is_integer() else f"{t:g}" for t in unique_ticks],
+                rotation=35,
+                ha="right",
+                rotation_mode="anchor",
+                fontsize=9.5,
+            )
+            ax.set_xlim(min(plot_x) - violin_width * 1.6, max(plot_x) + violin_width * 1.6)
+            ax.set_xlabel(f"{res} Utilization", fontweight="bold", fontsize=11)
+            ax.grid(True, linestyle="--", alpha=0.45, zorder=0)
+
+        if isinstance(metrics, dict):
+            unit_label = f" ({unit})" if unit else ""
+            axes[0].set_ylabel(f"Total Score{unit_label}", fontweight="bold", fontsize=11)
+            title_text = f"UnixBench ({benchmark}): Score vs. FPGA Resource Utilization"
+            safe_name = re.sub(r"[^\w\-]+", "_", benchmark).strip("_")
+        else:
+            axes[0].set_ylabel("NPB Score (Mop/s total)", fontweight="bold", fontsize=11)
+            title_text = f"NPB Benchmark {benchmark}: Performance vs. FPGA Resource Utilization"
+            safe_name = benchmark
+
+        legend_handles = [
+            Patch(facecolor=colors[i], edgecolor="black", alpha=0.75, label=clean_labels[i])
+            for i in range(len(dir_paths))
+        ]
+        fig.legend(
+            handles=legend_handles,
+            title="Experiment",
+            loc="upper center",
+            bbox_to_anchor=(0.5, 0.94),
+            ncol=min(4, len(dir_paths)),
+            frameon=True,
+            fontsize=9.5,
+            title_fontsize=10,
+        )
+
+        fig.suptitle(title_text, fontweight="bold", fontsize=12.5, y=0.99)
+        fig.tight_layout(rect=[0, 0, 1, 0.85])
+
+        out_path = f"{output_dir}/{safe_name}_resource_violin.png"
+        plt.savefig(out_path, dpi=300)
+        plt.close()
+        print(f"Generated {out_path}")
+
+if __name__ == "__main__":
+    print("Parsing log directories...")
+    active_labels = resolve_labels(LOG_DIRS, EXP_LABELS)
+    raw_benchmark_data = parse_log_directories(LOG_DIRS)
+
+    print("Loading FPGA resource usage...")
+    usage_data = load_resource_usage(RESOURCE_CSV)
+
+    print("Generating resource vs. NPB score violin plots...")
+    generate_resource_violin_plots(raw_benchmark_data, LOG_DIRS, active_labels, usage_data)
+    print("Done! Check the 'benchmark_plots' directory.")
+#+end_src
+
+#+RESULTS:
+:results:
+#+begin_exampleParsing log directories...
+  [1/4] Found 20 log files in './benchmarks/dual_core_non_shared/NPB_results/'
+  [2/4] Found 10 log files in './benchmarks/dual_core_shared_no_scoreboard/NPB_results/'
+  [3/4] Found 10 log files in './benchmarks/dual_core_shared_scoreboard/NPB_results/'
+  [4/4] Found 10 log files in './benchmarks/single_core/NPB_results/'
+Loading FPGA resource usage...
+Generating resource vs. NPB score violin plots...
+Generated violin_plots/EP_resource_violin.png
+Generated violin_plots/IS_resource_violin.png
+Generated violin_plots/CG_resource_violin.png
+Generated violin_plots/MG_resource_violin.png
+Generated violin_plots/FT_resource_violin.png
+Generated violin_plots/BT_resource_violin.png
+Generated violin_plots/SP_resource_violin.png
+Generated violin_plots/LU_resource_violin.png
+Done! Check the 'benchmark_plots' directory.
+#+end_example
+:end:
+* Module unixbench violing plot
+#+begin_src jupyter-python
+import csv
+import glob
+import os
+import re
+import matplotlib.pyplot as plt
+from matplotlib.patches import Patch
+import numpy as np
+
+# Directories containing multiple UnixBench experiment runs (e.g., unixbench_1.txt ... unixbench_10.txt)
+LOG_DIRS = [
+    "./benchmarks/dual_core_non_shared/unixbench_results/",
+    "./benchmarks/dual_core_shared_no_scoreboard/unixbench_results/",
+    "./benchmarks/dual_core_shared_scoreboard/unixbench_results/",
+    "./benchmarks/single_core/unixbench_results/",
+]
+
+# Labels for the legend (must match LOG_DIRS order; auto-generated if omitted/mismatched)
+EXP_LABELS = [
+    "Dual Core\nNon Shared FPU",
+    "Dual Core Shared\n(No Scoreboard)",
+    "Dual Core Shared\n(Scoreboard)",
+    "Single Core",
+]
+
+RESOURCE_CSV = "usage_summary_count_fpu.csv"
+RESOURCES = ["LUT", "FF", "DSP"]
+
+
+def extract_exp_key(dir_path):
+    """Extracts the experiment folder name (e.g., 'dual_core_non_shared') from a LOG_DIRS entry."""
+    parts = os.path.normpath(dir_path).split(os.sep)
+    if len(parts) >= 2 and "results" in parts[-1].lower():
+        return parts[-2]
+    return parts[-1]
+
+
+def resolve_labels(log_dirs, custom_labels):
+    """Ensures label count matches directory count, falling back to folder names if needed."""
+    if len(log_dirs) == len(custom_labels):
+        return custom_labels
+
+    print("Warning: EXP_LABELS length does not match LOG_DIRS. Auto-generating labels from folder names.")
+    labels = []
+    for d in log_dirs:
+        name = extract_exp_key(d)
+        words = name.replace("_", " ").title().split()
+        mid = max(1, len(words) // 2)
+        labels.append(" ".join(words[:mid]) + ("\n" + " ".join(words[mid:]) if len(words) > 1 else ""))
+    return labels
+
+
+def load_resource_usage(csv_path):
+    """Reads usage_summary_count_fpu.csv and returns {experiment_key: {resource: float}}."""
+    usage = {}
+    with open(csv_path, mode="r", newline="", encoding="utf-8") as f:
+        for row in csv.DictReader(f):
+            exp_name = row["Experiment"].strip()
+            usage[exp_name] = {
+                res: float(val)
+                for res, val in row.items()
+                if res != "Experiment" and val.strip() != ""
+            }
+    return usage
+
+
+def parse_single_unixbench_log(filepath):
+    """
+    Parses a single UnixBench log file and returns:
+    {benchmark_name: {'total_score': float, 'unit': str}}
+    """
+    results = {}
+    with open(filepath, "r", encoding="utf-8") as f:
+        content = f.read()
+
+    for block in content.split(">>>BEGIN_TEST|")[1:]:
+        lines = block.splitlines()
+        if not lines:
+            continue
+
+        benchmark_name = lines[0].strip()
+        core_sections = re.split(r"--- Core \d+ ---", block)
+        sections_to_parse = core_sections[1:] if len(core_sections) > 1 else [core_sections[0]]
+
+        core_scores = []
+        unit = ""
+
+        for section in sections_to_parse:
+            counts = re.findall(r"COUNT\|([\d\.]+)\|.*?\|(.+)", section)
+            if counts:
+                core_avg_score = sum(float(c[0]) for c in counts) / len(counts)
+                core_scores.append(core_avg_score)
+                unit = counts[0][1].strip()
+
+        if core_scores:
+            results[benchmark_name] = {
+                "total_score": sum(core_scores),
+                "unit": unit,
+            }
+
+    return results
+
+
+def parse_unixbench_directories(dir_paths):
+    """Aggregates all total UnixBench scores per benchmark across experiment directories."""
+    num_exps = len(dir_paths)
+    raw_data = {}
+
+    for exp_idx, dir_path in enumerate(dir_paths):
+        if not os.path.isdir(dir_path):
+            print(f"Warning: Directory '{dir_path}' not found. Skipping.")
+            continue
+
+        log_files = glob.glob(os.path.join(dir_path, "*.txt"))
+        if not log_files:
+            print(f"Warning: No .txt files found in '{dir_path}'.")
+            continue
+
+        print(f"  [{exp_idx + 1}/{num_exps}] Found {len(log_files)} log files in '{dir_path}'")
+
+        for filepath in log_files:
+            for benchmark_name, metrics in parse_single_unixbench_log(filepath).items():
+                if benchmark_name not in raw_data:
+                    raw_data[benchmark_name] = {
+                        "runs": [[] for _ in range(num_exps)],
+                        "unit": "",
+                    }
+
+                if metrics["unit"]:
+                    raw_data[benchmark_name]["unit"] = metrics["unit"]
+                raw_data[benchmark_name]["runs"][exp_idx].append(metrics["total_score"])
+
+    return raw_data
+
+
+def _dodge_overlapping_positions(positions, width):
+    """
+    Offsets X positions slightly when multiple experiments share identical or nearly
+    identical resource counts (e.g., DSP = 11) so violins do not overlap.
+    """
+    if len(positions) <= 1:
+        return list(positions)
+
+    order = np.argsort(positions)
+    dodged = np.array(positions, dtype=float)
+
+    clusters = [[order[0]]]
+    for idx in order[1:]:
+        if abs(positions[idx] - positions[clusters[-1][-1]]) < width * 1.05:
+            clusters[-1].append(idx)
+        else:
+            clusters.append([idx])
+
+    for cluster in clusters:
+        if len(cluster) > 1:
+            center = np.mean([positions[i] for i in cluster])
+            offsets = (np.arange(len(cluster)) - (len(cluster) - 1) / 2.0) * (width * 1.1)
+            for idx, offset in zip(cluster, offsets):
+                dodged[idx] = center + offset
+
+    return dodged.tolist()
+
+
+def generate_resource_violin_plots(raw_data, dir_paths, labels, resource_usage, resources=RESOURCES):
+    """Generates a 1x3 subplot violin plot of benchmark score vs. LUT, FF, and DSP."""
+    output_dir = "violin_plots"  # Use "unixbench_plots" in the UnixBench script
+    os.makedirs(output_dir, exist_ok=True)
+
+    exp_keys = [extract_exp_key(d) for d in dir_paths]
+    clean_labels = [lbl.replace("\n", " ") for lbl in labels]
+
+    cmap = plt.get_cmap("tab10")
+    colors = [cmap(i % 10) for i in range(len(dir_paths))]
+
+    for benchmark, metrics in raw_data.items():
+        # Supports both NPB's list-per-experiment format and UnixBench's dict format
+        exp_runs = metrics["runs"] if isinstance(metrics, dict) else metrics
+        unit = metrics.get("unit", "") if isinstance(metrics, dict) else ""
+
+        if all(len(runs) == 0 for runs in exp_runs):
+            print(f"Skipping {benchmark} (no valid data).")
+            continue
+
+        fig, axes = plt.subplots(1, len(resources), figsize=(5.6 * len(resources), 8.5), sharey=True)
+        if len(resources) == 1:
+            axes = [axes]
+
+        for ax, res in zip(axes, resources):
+            valid_entries = []
+            for exp_idx, exp_key in enumerate(exp_keys):
+                runs = exp_runs[exp_idx]
+                if not runs:
+                    continue
+                if exp_key not in resource_usage or res not in resource_usage[exp_key]:
+                    print(f"Warning: '{exp_key}' missing '{res}' in {RESOURCE_CSV}. Skipping.")
+                    continue
+                valid_entries.append((exp_idx, resource_usage[exp_key][res], np.array(runs, dtype=float)))
+
+            if not valid_entries:
+                continue
+
+            raw_x = [entry[1] for entry in valid_entries]
+            x_min, x_max = min(raw_x), max(raw_x)
+            x_span = (x_max - x_min) if x_max > x_min else max(1.0, x_max * 0.2)
+            violin_width = x_span * 0.048
+            plot_x = _dodge_overlapping_positions(raw_x, violin_width)
+
+            for (exp_idx, _, vals), x_pos in zip(valid_entries, plot_x):
+                color = colors[exp_idx]
+
+                if len(vals) >= 2 and np.ptp(vals) > 0:
+                    parts = ax.violinplot(
+                        [vals],
+                        positions=[x_pos],
+                        widths=violin_width,
+                        showmeans=False,
+                        showmedians=True,
+                        showextrema=True,
+                    )
+                    for body in parts["bodies"]:
+                        body.set_facecolor(color)
+                        body.set_edgecolor("black")
+                        body.set_alpha(0.65)
+                        body.set_linewidth(1.0)
+                    for line_key in ("cmedians", "cmins", "cmaxes", "cbars"):
+                        if line_key in parts:
+                            parts[line_key].set_color("black")
+                            parts[line_key].set_linewidth(1.4 if line_key == "cmedians" else 1.0)
+                else:
+                    ax.hlines(
+                        np.median(vals),
+                        x_pos - violin_width * 0.4,
+                        x_pos + violin_width * 0.4,
+                        colors=color,
+                        linewidth=3,
+                    )
+
+                ax.scatter(
+                    np.full_like(vals, x_pos),
+                    vals,
+                    color=color,
+                    edgecolors="black",
+                    linewidth=0.6,
+                    s=24,
+                    alpha=0.9,
+                    zorder=4,
+                )
+
+            unique_ticks = sorted(set(raw_x))
+            ax.set_xticks(unique_ticks)
+            ax.set_xticklabels(
+                [f"{int(t):,}" if t.is_integer() else f"{t:g}" for t in unique_ticks],
+                rotation=35,
+                ha="right",
+                rotation_mode="anchor",
+                fontsize=9.5,
+            )
+            ax.set_xlim(min(plot_x) - violin_width * 1.6, max(plot_x) + violin_width * 1.6)
+            ax.set_xlabel(f"{res} Utilization", fontweight="bold", fontsize=11)
+            ax.grid(True, linestyle="--", alpha=0.45, zorder=0)
+
+        if isinstance(metrics, dict):
+            unit_label = f" ({unit})" if unit else ""
+            axes[0].set_ylabel(f"Total Score{unit_label}", fontweight="bold", fontsize=11)
+            title_text = f"UnixBench ({benchmark}): Score vs. FPGA Resource Utilization"
+            safe_name = re.sub(r"[^\w\-]+", "_", benchmark).strip("_")
+        else:
+            axes[0].set_ylabel("NPB Score (Mop/s total)", fontweight="bold", fontsize=11)
+            title_text = f"NPB Benchmark {benchmark}: Performance vs. FPGA Resource Utilization"
+            safe_name = benchmark
+
+        legend_handles = [
+            Patch(facecolor=colors[i], edgecolor="black", alpha=0.75, label=clean_labels[i])
+            for i in range(len(dir_paths))
+        ]
+        fig.legend(
+            handles=legend_handles,
+            title="Experiment",
+            loc="upper center",
+            bbox_to_anchor=(0.5, 0.94),
+            ncol=min(4, len(dir_paths)),
+            frameon=True,
+            fontsize=9.5,
+            title_fontsize=10,
+        )
+
+        fig.suptitle(title_text, fontweight="bold", fontsize=12.5, y=0.99)
+        fig.tight_layout(rect=[0, 0, 1, 0.85])
+
+        out_path = f"{output_dir}/{safe_name}_resource_violin.png"
+        plt.savefig(out_path, dpi=300)
+        plt.close()
+        print(f"Generated {out_path}")
+
+
+if __name__ == "__main__":
+    print("Parsing UnixBench log directories...")
+    active_labels = resolve_labels(LOG_DIRS, EXP_LABELS)
+    raw_benchmark_data = parse_unixbench_directories(LOG_DIRS)
+
+    print("Loading FPGA resource usage...")
+    usage_data = load_resource_usage(RESOURCE_CSV)
+
+    print("Generating resource vs. UnixBench score violin plots...")
+    generate_resource_violin_plots(raw_benchmark_data, LOG_DIRS, active_labels, usage_data)
+    print("Done! Check the 'violin_plots' directory.")
+#+end_src
+
+#+RESULTS:
+:results:
+#+begin_exampleParsing UnixBench log directories...
+  [1/4] Found 10 log files in './benchmarks/dual_core_non_shared/unixbench_results/'
+  [2/4] Found 10 log files in './benchmarks/dual_core_shared_no_scoreboard/unixbench_results/'
+  [3/4] Found 10 log files in './benchmarks/dual_core_shared_scoreboard/unixbench_results/'
+  [4/4] Found 10 log files in './benchmarks/single_core/unixbench_results/'
+Loading FPGA resource usage...
+Generating resource vs. UnixBench score violin plots...
+Generated violin_plots/Arithmetic_Overhead_resource_violin.png
+Generated violin_plots/Arithmetic_Register_resource_violin.png
+Generated violin_plots/Arithmetic_Short_resource_violin.png
+Generated violin_plots/Arithmetic_Int_resource_violin.png
+Generated violin_plots/Dhrystone_resource_violin.png
+Generated violin_plots/Arithmetic_Double_resource_violin.png
+Generated violin_plots/Whetstone_resource_violin.png
+Generated violin_plots/Syscall_Mix_resource_violin.png
+Generated violin_plots/Syscall_GetPID_resource_violin.png
+Generated violin_plots/Syscall_Exec_resource_violin.png
+Generated violin_plots/Pipe_Throughput_resource_violin.png
+Generated violin_plots/Context_Switching_resource_violin.png
+Done! Check the 'violin_plots' directory.
+#+end_example
+:end:

@@ -1,0 +1,259 @@
+METADATA|Experiment|2
+METADATA|Date|Thu Jan  1 00:22:07 UTC 1970
+METADATA|Kernel|6.18.5
+METADATA|CPU Info|
+processor	: 0
+hart		: 0
+isa		: rv64imafdch_zicbom_zicntr_zicsr_zifencei_zihpm_zaamo_zalrsc_zca_zcd
+mmu		: sv39
+uarch		: eth, ariane
+mvendorid	: 0x602
+marchid		: 0x3
+mimpid		: 0x0
+hart isa	: rv64imafdch_zicbom_zicntr_zicsr_zifencei_zihpm_zaamo_zalrsc_zca_zcd
+
+processor	: 1
+hart		: 1
+isa		: rv64imafdch_zicbom_zicntr_zicsr_zifencei_zihpm_zaamo_zalrsc_zca_zcd
+mmu		: sv39
+uarch		: eth, ariane
+mvendorid	: 0x602
+marchid		: 0x3
+mimpid		: 0x0
+hart isa	: rv64imafdch_zicbom_zicntr_zicsr_zifencei_zihpm_zaamo_zalrsc_zca_zcd
+
+=============================================
+>>>BEGIN_TEST|Arithmetic_Overhead
+--- Core 0 ---
+COUNT|5115968|1|lps
+
+[PAPI] Instructions: 23485880
+[PAPI] Cycles:       334722998
+[PAPI] IPC:          0.0702
+--- Core 1 ---
+COUNT|76638620|1|lps
+
+[PAPI] Instructions: 312325748
+[PAPI] Cycles:       736145099
+[PAPI] IPC:          0.4243
+>>>END_TEST
+
+>>>BEGIN_TEST|Arithmetic_Register
+--- Core 0 ---
+COUNT|2343970|1|lps
+
+[PAPI] Instructions: 488041927
+[PAPI] Cycles:       748883244
+[PAPI] IPC:          0.6517
+--- Core 1 ---
+COUNT|2367134|1|lps
+
+[PAPI] Instructions: 491020350
+[PAPI] Cycles:       750147948
+[PAPI] IPC:          0.6546
+>>>END_TEST
+
+>>>BEGIN_TEST|Arithmetic_Short
+--- Core 0 ---
+COUNT|2342834|1|lps
+
+[PAPI] Instructions: 488003496
+[PAPI] Cycles:       749027765
+[PAPI] IPC:          0.6515
+--- Core 1 ---
+COUNT|2368585|1|lps
+
+[PAPI] Instructions: 491324918
+[PAPI] Cycles:       750327873
+[PAPI] IPC:          0.6548
+>>>END_TEST
+
+>>>BEGIN_TEST|Arithmetic_Int
+--- Core 0 ---
+COUNT|2345108|1|lps
+
+[PAPI] Instructions: 488324075
+[PAPI] Cycles:       749325510
+[PAPI] IPC:          0.6517
+--- Core 1 ---
+COUNT|2366912|1|lps
+
+[PAPI] Instructions: 490947874
+[PAPI] Cycles:       750124278
+[PAPI] IPC:          0.6545
+>>>END_TEST
+
+>>>BEGIN_TEST|Dhrystone
+--- Core 0 ---
+COUNT|1752653|1|lps
+
+[PAPI] Instructions: 528428739
+[PAPI] Cycles:       701655302
+[PAPI] IPC:          0.7531
+--- Core 1 ---
+COUNT|1582177|1|lps
+
+[PAPI] Instructions: 476054343
+[PAPI] Cycles:       687488608
+[PAPI] IPC:          0.6925
+>>>END_TEST
+
+>>>BEGIN_TEST|Arithmetic_Double
+--- Core 0 ---
+COUNT|2343765|1|lps
+
+[PAPI] Instructions: 488246455
+[PAPI] Cycles:       749371192
+[PAPI] IPC:          0.6515
+--- Core 1 ---
+COUNT|2368617|1|lps
+
+[PAPI] Instructions: 491162977
+[PAPI] Cycles:       749870442
+[PAPI] IPC:          0.6550
+>>>END_TEST
+
+>>>BEGIN_TEST|Whetstone
+--- Core 0 ---
+COUNT|86.671|0|MWIPS
+TIME|9.923
+Calibrate
+       0.12 Seconds          1   Passes (x 100)
+       0.58 Seconds          5   Passes (x 100)
+
+Use 86  passes (x 100)
+
+          Double Precision C/C++ Whetstone Benchmark
+
+Loop content                  Result              MFLOPS      MOPS   Seconds
+
+N1 floating point     -1.12398255667391744        28.474              0.058
+N2 floating point     -1.12187079889295727        36.553              0.316
+N3 if then else        1.00000000000000000               494499.998    0.000
+N4 fixed point        12.00000000000000000               1354499.998    0.000
+N5 sin,cos etc.        0.49902937281518261                   1.401    5.108
+N6 floating point      0.99999987890767417        21.770              2.131
+N7 assignments         3.00000000000000000                  36.417    0.436
+N8 exp,sqrt etc.       0.75100163018454191                   1.708    1.873
+
+[PAPI] Instructions: 449513622
+[PAPI] Cycles:       782306876
+[PAPI] IPC:          0.5746
+
+MWIPS                                             86.671              9.923
+
+--- Core 1 ---
+COUNT|87.299|0|MWIPS
+TIME|9.966
+Calibrate
+       0.12 Seconds          1   Passes (x 100)
+       0.57 Seconds          5   Passes (x 100)
+
+Use 87  passes (x 100)
+
+          Double Precision C/C++ Whetstone Benchmark
+
+Loop content                  Result              MFLOPS      MOPS   Seconds
+
+N1 floating point     -1.12398255667391744        28.704              0.058
+N2 floating point     -1.12187079889295727        37.170              0.315
+N3 if then else        1.00000000000000000               428785.712    0.000
+N4 fixed point        12.00000000000000000               1442368.417    0.000
+N5 sin,cos etc.        0.49902937281518261                   1.409    5.136
+N6 floating point      0.99999987890767417        21.899              2.143
+N7 assignments         3.00000000000000000                  36.627    0.439
+N8 exp,sqrt etc.       0.75100163018454191                   1.726    1.875
+
+[PAPI] Instructions: 452779456
+[PAPI] Cycles:       786576391
+[PAPI] IPC:          0.5756
+
+MWIPS                                             87.299              9.966
+
+>>>END_TEST
+
+>>>BEGIN_TEST|Syscall_Mix
+--- Core 0 ---
+COUNT|192236|1|lps
+
+[PAPI] Instructions: 313784797
+[PAPI] Cycles:       748758316
+[PAPI] IPC:          0.4191
+--- Core 1 ---
+COUNT|171257|1|lps
+
+[PAPI] Instructions: 278477213
+[PAPI] Cycles:       749798156
+[PAPI] IPC:          0.3714
+>>>END_TEST
+
+>>>BEGIN_TEST|Syscall_GetPID
+--- Core 0 ---
+COUNT|1556560|1|lps
+
+[PAPI] Instructions: 388252066
+[PAPI] Cycles:       748851388
+[PAPI] IPC:          0.5185
+--- Core 1 ---
+COUNT|1296783|1|lps
+
+[PAPI] Instructions: 322829970
+[PAPI] Cycles:       749642858
+[PAPI] IPC:          0.4306
+>>>END_TEST
+
+>>>BEGIN_TEST|Syscall_Exec
+--- Core 0 ---
+COUNT|149|1|lps
+
+[PAPI] Instructions: 12594371
+[PAPI] Cycles:       49576625
+[PAPI] IPC:          0.2540
+--- Core 1 ---
+COUNT|144|1|lps
+
+[PAPI] Instructions: 12280163
+[PAPI] Cycles:       49797426
+[PAPI] IPC:          0.2466
+>>>END_TEST
+
+>>>BEGIN_TEST|Pipe_Throughput
+--- Core 0 ---
+COUNT|154489|1|lps
+
+[PAPI] Instructions: 320572270
+[PAPI] Cycles:       748514944
+[PAPI] IPC:          0.4283
+--- Core 1 ---
+COUNT|147805|1|lps
+
+[PAPI] Instructions: 305061179
+[PAPI] Cycles:       749506673
+[PAPI] IPC:          0.4070
+>>>END_TEST
+
+>>>BEGIN_TEST|Context_Switching
+--- Core 0 ---
+COUNT|11289|1|lps
+
+[PAPI] Instructions: 83700563
+[PAPI] Cycles:       354186027
+[PAPI] IPC:          0.2363
+COUNT|11290|1|lps
+
+[PAPI] Instructions: 83709436
+[PAPI] Cycles:       354228884
+[PAPI] IPC:          0.2363
+--- Core 1 ---
+COUNT|11411|1|lps
+
+[PAPI] Instructions: 83259722
+[PAPI] Cycles:       352476460
+[PAPI] IPC:          0.2362
+COUNT|11412|1|lps
+
+[PAPI] Instructions: 83273172
+[PAPI] Cycles:       352534144
+[PAPI] IPC:          0.2362
+>>>END_TEST
+

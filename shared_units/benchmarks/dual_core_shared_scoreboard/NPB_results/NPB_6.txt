@@ -1,0 +1,370 @@
+METADATA|Experiment|6
+METADATA|Date|Thu Jan  1 00:10:50 UTC 1970
+METADATA|Kernel|6.18.5
+METADATA|CPU Info|
+processor	: 0
+hart		: 0
+isa		: rv64imafdch_zicbom_zicntr_zicsr_zifencei_zihpm_zaamo_zalrsc_zca_zcd
+mmu		: sv39
+uarch		: eth, ariane
+mvendorid	: 0x602
+marchid		: 0x3
+mimpid		: 0x0
+hart isa	: rv64imafdch_zicbom_zicntr_zicsr_zifencei_zihpm_zaamo_zalrsc_zca_zcd
+
+processor	: 1
+hart		: 1
+isa		: rv64imafdch_zicbom_zicntr_zicsr_zifencei_zihpm_zaamo_zalrsc_zca_zcd
+mmu		: sv39
+uarch		: eth, ariane
+mvendorid	: 0x602
+marchid		: 0x3
+mimpid		: 0x0
+hart isa	: rv64imafdch_zicbom_zicntr_zicsr_zifencei_zihpm_zaamo_zalrsc_zca_zcd
+
+=============================================
+>>>BEGIN_TEST|NPB_EP_S
+Segmentation fault
+>>>END_TEST
+
+>>>BEGIN_TEST|NPB_IS_S
+
+
+ NAS Parallel Benchmarks 2.3 OpenMP C version - IS Benchmark
+
+ Size:  65536  (class S)
+ Iterations:   10
+
+[PAPI] Instructions: 3716390
+[PAPI] Cycles:       8063052
+[PAPI] IPC:          0.4609
+
+
+ IS Benchmark Completed
+ Class           =                        S
+ Size            =                    65536
+ Iterations      =                       10
+ Threads         =                        2
+ Time in seconds =                     0.11
+ Mop/s total     =                     6.12
+ Operation type  =              keys ranked
+ Verification    =               SUCCESSFUL
+ Version         =           3.0 structured
+ Compile date    =              14 Dec 2025
+
+ Compile options:
+    CC           = riscv64-linux-gnu-gcc
+    CLINK        = riscv64-linux-gnu-gcc
+    C_LIB        = -lm $(PAPI_LIB) -static -lpapi -lpfm -lpthread
+    C_INC        = -I../common
+    CFLAGS       = -O2 -fopenmp -static -mcmodel=medany $(PAPI...
+    CLINKFLAGS   = -O2 -fopenmp -static -mcmodel=medany
+    RAND         = randlc
+>>>END_TEST
+
+>>>BEGIN_TEST|NPB_CG_S
+
+
+ NAS Parallel Benchmarks 3.0 structured OpenMP C version - CG Benchmark
+ Size:       1400
+ Iterations:    15
+   iteration           ||r||                 zeta
+        1       1.37258727383686e-13 9.9986441579140e+00
+        2       2.13835384536224e-15 8.5733279203222e+00
+        3       2.10434637190544e-15 8.5954510374058e+00
+        4       2.03399277306555e-15 8.5969972340737e+00
+        5       1.93907520468596e-15 8.5971549151767e+00
+        6       2.00871404038083e-15 8.5971744311608e+00
+        7       1.77868268535102e-15 8.5971770704913e+00
+        8       1.87817050828115e-15 8.5971774440630e+00
+        9       1.87225681242161e-15 8.5971774983942e+00
+       10       1.77588670036969e-15 8.5971775064409e+00
+       11       1.85542279105093e-15 8.5971775076486e+00
+       12       1.75888012245193e-15 8.5971775078318e+00
+       13       1.73992182610480e-15 8.5971775078598e+00
+       14       1.65803540580564e-15 8.5971775078641e+00
+       15       1.77416748830997e-15 8.5971775078648e+00
+
+[PAPI] Instructions: 160137789
+[PAPI] Cycles:       360162352
+[PAPI] IPC:          0.4446
+ Benchmark completed
+ VERIFICATION SUCCESSFUL
+ Zeta is      8.597177507865e+00
+ Error is     7.105427357601e-15
+
+
+ CG Benchmark Completed
+ Class           =                        S
+ Size            =                     1400
+ Iterations      =                       15
+ Threads         =                        2
+ Time in seconds =                     4.81
+ Mop/s total     =                    13.86
+ Operation type  =           floating point
+ Verification    =               SUCCESSFUL
+ Version         =           3.0 structured
+ Compile date    =              14 Dec 2025
+
+ Compile options:
+    CC           = riscv64-linux-gnu-gcc
+    CLINK        = riscv64-linux-gnu-gcc
+    C_LIB        = -lm $(PAPI_LIB) -static -lpapi -lpfm -lpthread
+    C_INC        = -I../common
+    CFLAGS       = -O2 -fopenmp -static -mcmodel=medany $(PAPI...
+    CLINKFLAGS   = -O2 -fopenmp -static -mcmodel=medany
+    RAND         = randdp
+>>>END_TEST
+
+>>>BEGIN_TEST|NPB_MG_S
+
+
+ NAS Parallel Benchmarks 3.0 structured OpenMP C version - MG Benchmark
+
+ No input file. Using compiled defaults
+ Size:  32x 32x 32 (class S)
+ Iterations:   4
+
+[PAPI] Instructions: 15517103
+[PAPI] Cycles:       32527699
+[PAPI] IPC:          0.4770
+ Initialization time:           0.313 seconds
+ Benchmark completed
+ VERIFICATION SUCCESSFUL
+ L2 Norm is   5.307707005735e-05
+ Error is     4.893817556056e-17
+
+
+ MG Benchmark Completed
+ Class           =                        S
+ Size            =               32x 32x 32
+ Iterations      =                        4
+ Threads         =                        2
+ Time in seconds =                     0.43
+ Mop/s total     =                    17.52
+ Operation type  =           floating point
+ Verification    =               SUCCESSFUL
+ Version         =           3.0 structured
+ Compile date    =              14 Dec 2025
+
+ Compile options:
+    CC           = riscv64-linux-gnu-gcc
+    CLINK        = riscv64-linux-gnu-gcc
+    C_LIB        = -lm $(PAPI_LIB) -static -lpapi -lpfm -lpthread
+    C_INC        = -I../common
+    CFLAGS       = -O2 -fopenmp -static -mcmodel=medany $(PAPI...
+    CLINKFLAGS   = -O2 -fopenmp -static -mcmodel=medany
+    RAND         = randdp
+>>>END_TEST
+
+>>>BEGIN_TEST|NPB_FT_S
+
+
+ NAS Parallel Benchmarks 3.0 structured OpenMP C version - FT Benchmark
+
+ Size                :  64x 64x 64
+ Iterations          :           6
+T =     1     Checksum =     5.546087004964e+02     4.845363331978e+02
+T =     2     Checksum =     5.546385409190e+02     4.865304269511e+02
+T =     3     Checksum =     5.546148406171e+02     4.883910722337e+02
+T =     4     Checksum =     5.545423607415e+02     4.901273169046e+02
+T =     5     Checksum =     5.544255039624e+02     4.917475857993e+02
+T =     6     Checksum =     5.542683411903e+02     4.932597244941e+02
+Result verification successful
+class = S
+
+[PAPI] Instructions: 262241128
+[PAPI] Cycles:       618678533
+[PAPI] IPC:          0.4239
+
+
+ FT Benchmark Completed
+ Class           =                        S
+ Size            =               64x 64x 64
+ Iterations      =                        6
+ Threads         =                        2
+ Time in seconds =                     8.26
+ Mop/s total     =                    21.45
+ Operation type  =           floating point
+ Verification    =               SUCCESSFUL
+ Version         =           3.0 structured
+ Compile date    =              14 Dec 2025
+
+ Compile options:
+    CC           = riscv64-linux-gnu-gcc
+    CLINK        = riscv64-linux-gnu-gcc
+    C_LIB        = -lm $(PAPI_LIB) -static -lpapi -lpfm -lpthread
+    C_INC        = -I../common
+    CFLAGS       = -O2 -fopenmp -static -mcmodel=medany $(PAPI...
+    CLINKFLAGS   = -O2 -fopenmp -static -mcmodel=medany
+    RAND         = randdp
+>>>END_TEST
+
+>>>BEGIN_TEST|NPB_BT_S
+
+
+ NAS Parallel Benchmarks 3.0 structured OpenMP C version - BT Benchmark
+
+ No input file inputbt.data. Using compiled defaults
+ Size:  12x 12x 12
+ Iterations:  60   dt:   0.010000
+ Time step    1
+ Time step   20
+ Time step   40
+ Time step   60
+
+[PAPI] Instructions: 289955032
+[PAPI] Cycles:       680769047
+[PAPI] IPC:          0.4259
+ Verification being performed for class S
+ accuracy setting for epsilon =  1.0000000000000e-08
+ Comparison of RMS-norms of residual
+ FAILURE:  0 1.7034284014061e-01 1.7034283709541e-01 1.7876855703791e-08
+ FAILURE:  1 1.2975233078175e-02 1.2975252070034e-02 1.4636986718960e-06
+ FAILURE:  2 3.2527932897176e-02 3.2527926989486e-02 1.8161899685380e-07
+ FAILURE:  3 2.6453144267760e-02 2.6436421275167e-02 6.3257399399105e-04
+ FAILURE:  4 1.9211777082197e-01 1.9211784131744e-01 3.6693871354459e-07
+ Comparison of RMS-norms of solution error
+ FAILURE:  0 4.9977654301366e-04 4.9976913345812e-04 1.4825956715330e-05
+ FAILURE:  1 4.5189756821389e-05 4.5195666782962e-05 1.3076389825030e-04
+ FAILURE:  2 7.3981782827182e-05 7.3973765172921e-05 1.0838510439925e-04
+ FAILURE:  3 7.3971134248693e-05 7.3821238632440e-05 2.0305215549091e-03
+ FAILURE:  4 8.9271834617928e-04 8.9269630987491e-04 2.4685107486660e-05
+ Verification failed
+
+
+ BT Benchmark Completed
+ Class           =                        S
+ Size            =               12x 12x 12
+ Iterations      =                       60
+ Threads         =                        2
+ Time in seconds =                     9.09
+ Mop/s total     =                    25.11
+ Operation type  =           floating point
+ Verification    =             UNSUCCESSFUL
+ Version         =           3.0 structured
+ Compile date    =              14 Dec 2025
+
+ Compile options:
+    CC           = riscv64-linux-gnu-gcc
+    CLINK        = riscv64-linux-gnu-gcc
+    C_LIB        = -lm $(PAPI_LIB) -static -lpapi -lpfm -lpthread
+    C_INC        = -I../common
+    CFLAGS       = -O2 -fopenmp -static -mcmodel=medany $(PAPI...
+    CLINKFLAGS   = -O2 -fopenmp -static -mcmodel=medany
+    RAND         = (none)
+>>>END_TEST
+
+>>>BEGIN_TEST|NPB_SP_S
+
+
+ NAS Parallel Benchmarks 3.0 structured OpenMP C version - SP Benchmark
+
+ No input file inputsp.data. Using compiled defaults Size:  12x 12x 12
+ Iterations: 100   dt:   0.015000
+ Time step    1
+ Time step   20
+ Time step   40
+ Time step   60
+ Time step   80
+ Time step  100
+
+[PAPI] Instructions: 211336010
+[PAPI] Cycles:       539770779
+[PAPI] IPC:          0.3915
+ Verification being performed for class S
+ accuracy setting for epsilon =  1.0000000000000e-08
+ Comparison of RMS-norms of residual
+ FAILURE:  0 2.9078594314246e-02 2.7470315451339e-02 5.8546064596729e-02
+ FAILURE:  1 1.8332054639798e-02 1.0360746705285e-02 7.6937581443301e-01
+ FAILURE:  2 2.1078557699429e-02 1.6235745065096e-02 2.9828089902350e-01
+ FAILURE:  3 3.4544131577772e-02 1.5840557224456e-02 1.1807396727459e+00
+ FAILURE:  4 9.2014507955642e-02 3.4849040609362e-02 1.6403742067700e+00
+ Comparison of RMS-norms of solution error
+ FAILURE:  0 2.9736621185906e-05 2.7289258557377e-05 8.9682269065069e-02
+ FAILURE:  1 2.3800717046017e-05 1.0364446640837e-05 1.2963808750039e+00
+ FAILURE:  2 2.4312690014744e-05 1.6154798287166e-05 5.0498258056607e-01
+ FAILURE:  3 7.7288747502546e-05 1.5750704994480e-05 3.9070024185985e+00
+ FAILURE:  4 1.5657939229559e-04 3.4177666183391e-05 3.5813365797248e+00
+ Verification failed
+
+
+ SP Benchmark Completed
+ Class           =                        S
+ Size            =               12x 12x 12
+ Iterations      =                      100
+ Threads         =                        2
+ Time in seconds =                     7.21
+ Mop/s total     =                    13.41
+ Operation type  =           floating point
+ Verification    =             UNSUCCESSFUL
+ Version         =           3.0 structured
+ Compile date    =              14 Dec 2025
+
+ Compile options:
+    CC           = riscv64-linux-gnu-gcc
+    CLINK        = riscv64-linux-gnu-gcc
+    C_LIB        = -lm $(PAPI_LIB) -static -lpapi -lpfm -lpthread
+    C_INC        = -I../common
+    CFLAGS       = -O2 -fopenmp -static -mcmodel=medany $(PAPI...
+    CLINKFLAGS   = -O2 -fopenmp -static -mcmodel=medany
+    RAND         = (none)
+>>>END_TEST
+
+>>>BEGIN_TEST|NPB_LU_S
+
+
+ NAS Parallel Benchmarks 3.0 structured OpenMP C version - LU Benchmark
+
+ Size:  12x 12x 12
+ Iterations:  50
+ Time step    1
+ Time step   20
+ Time step   40
+ Time step   50
+
+[PAPI] Instructions: 96308501
+[PAPI] Cycles:       242888741
+[PAPI] IPC:          0.3965
+
+ Verification being performed for class S
+ Accuracy setting for epsilon =  1.0000000000000e-08
+ Comparison of RMS-norms of residual
+ FAILURE:  0   2.1490554493746e-02 1.6196343210977e-02 3.2687695079103e-01
+ FAILURE:  1   1.2497205307112e-02 2.1976745164821e-03 4.6865587753716e+00
+ FAILURE:  2   2.8739471090632e-02 1.5179927653399e-03 1.7932548129896e+01
+ FAILURE:  3   7.7843239775857e-03 1.5029584435994e-03 4.1793341397671e+00
+ FAILURE:  4   1.3889745348302e-01 3.4264073155896e-02 3.0537344422263e+00
+ Comparison of RMS-norms of solution error
+ FAILURE:  0   9.3232112136144e-04 6.4223319957961e-04 4.5168627528398e-01
+ FAILURE:  1   5.4598801092305e-04 8.4144342047348e-05 5.4887073526088e+00
+ FAILURE:  2   1.2302420942500e-03 5.8588269616485e-05 1.9998095733209e+01
+ FAILURE:  3   2.6152165811353e-04 5.8474222595157e-05 3.4724264215390e+00
+ FAILURE:  4   5.1353647625307e-03 1.3103347914111e-03 2.9191241781807e+00
+ Comparison of surface integral
+ FAILURE:      7.8365280688226e+00 7.8418928865937e+00 6.8412280665454e-04
+ Verification failed
+
+
+ LU Benchmark Completed
+ Class           =                        S
+ Size            =               12x 12x 12
+ Iterations      =                       50
+ Threads         =                        2
+ Time in seconds =                     3.24
+ Mop/s total     =                    31.58
+ Operation type  =           floating point
+ Verification    =             UNSUCCESSFUL
+ Version         =           3.0 structured
+ Compile date    =              14 Dec 2025
+
+ Compile options:
+    CC           = riscv64-linux-gnu-gcc
+    CLINK        = riscv64-linux-gnu-gcc
+    C_LIB        = -lm $(PAPI_LIB) -static -lpapi -lpfm -lpthread
+    C_INC        = -I../common
+    CFLAGS       = -O2 -fopenmp -static -mcmodel=medany $(PAPI...
+    CLINKFLAGS   = -O2 -fopenmp -static -mcmodel=medany
+    RAND         = (none)
+>>>END_TEST
+
