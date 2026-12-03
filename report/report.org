@@ -144,7 +144,7 @@ Additionally Unixbench and NBP benchmark scores are reported too.
 - Unixbench: *Loops per second (lps), KB/sec, and operations per second*
 
 Moreover, each benchmark was executed 5 times to ensure statistical significance in the measurements.
-** Parameter Sweeps
+** Results
 
 The following baseline parameters were established to evaluate the impact of microarchitectural configurations on performance and resource utilization.
 
@@ -246,6 +246,10 @@ The Associativity Sweep: BRAM Distribution plot reveals a strictly linear scalin
 
 - Automated tool for benchmarking architectural changes on the PYNQ Z2
 - Baseline performance / utilization measurements for CVA6 multi-core 
+  
+** Conclusion
+
+
   
 bibliographystyle:IEEEtranN
 bibliography:~/Documents/org/zotero.bib
