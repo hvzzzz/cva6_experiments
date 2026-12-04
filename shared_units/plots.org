@@ -1,7 +1,7 @@
 #+title: Plots
 * NPB
 
-#+begin_src jupyter-python :results output drawer :exports results
+#+begin_src jupyter-python :results output drawer :exports both
 import re
 import os
 import glob
@@ -281,7 +281,7 @@ Done! Check the 'benchmark_plots' directory.
 #+end_example
 :end:
 * Unixbench
-#+begin_src jupyter-python :results output drawer :exports results
+#+begin_src jupyter-python :results output drawer :exports both
 import re
 import os
 import glob
@@ -666,7 +666,7 @@ Done! Check the 'unixbench_plots' directory.
 #+end_example
 :end:
 * Usage Summary
-#+begin_src jupyter-python
+#+begin_src jupyter-python :exports both
 import os
 import re
 import pandas as pd
@@ -885,7 +885,7 @@ FINAL INTEGRITY CHECK (cpu_0 vs Pipeline Stages)
 
 * Bar-graph
 
-#+begin_src jupyter-python
+#+begin_src jupyter-python :exports both
 import pandas as pd
 import matplotlib.pyplot as plt
 import numpy as np
@@ -1039,8 +1039,189 @@ Processing Experiment: single_core
 Success. Final Horizontal plots saved to usage_bar_final
 #+end_example
 :end:
+* Usage comparison
+#+begin_src jupyter-python :exports both
+import os
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+
+# -----------------------------------------------------------------------------
+# 1. CONFIGURATION
+# -----------------------------------------------------------------------------
+STAGES_CSV = "usage_summary_count.csv"
+OUTPUT_DIR = "usage_comparison"
+BASELINE_EXP = "single_core"
+BASELINE_SCALE = 2.0
+
+os.makedirs(OUTPUT_DIR, exist_ok=True)
+
+# Disable LaTeX for rendering speed
+plt.rc("text", usetex=False)
+plt.rc("font", family="serif")
+plt.rcParams["figure.dpi"] = 300
+
+# -----------------------------------------------------------------------------
+# 2. DATA LOADING, SCALING & ORDERING
+# -----------------------------------------------------------------------------
+if not os.path.exists(STAGES_CSV):
+    print(f"Error: {STAGES_CSV} not found. Please run the parser script first.")
+    exit()
+
+df_stages = pd.read_csv(STAGES_CSV)
+
+if BASELINE_EXP not in df_stages["Experiment"].values:
+    raise ValueError(f"Baseline experiment '{BASELINE_EXP}' not found in {STAGES_CSV}.")
+
+# Multiply single_core numeric columns by 2 to represent 2x single-core baseline
+numeric_cols = df_stages.select_dtypes(include=[np.number]).columns
+df_stages.loc[df_stages["Experiment"] == BASELINE_EXP, numeric_cols] *= BASELINE_SCALE
+
+# Ensure baseline is ordered first, followed by the remaining experiments
+preferred_order = [
+    "single_core",
+    "dual_core_non_shared",
+    "dual_core_shared_scoreboard",
+    "dual_core_shared_no_scoreboard",
+]
+remaining = [e for e in df_stages["Experiment"] if e not in preferred_order]
+exp_order = [e for e in preferred_order if e in df_stages["Experiment"].values] + remaining
+
+df_stages = df_stages.set_index("Experiment").loc[exp_order].reset_index()
+
+display_names = {
+    "single_core": "2x Single Core (Baseline)",
+    "dual_core_non_shared": "Dual Core Non-Shared",
+    "dual_core_shared_no_scoreboard": "Dual Core Shared (No Scoreboard)",
+    "dual_core_shared_scoreboard": "Dual Core Shared (Scoreboard)",
+}
+
+short_xticks = {
+    "single_core": "2x Single\n(Base)",
+    "dual_core_non_shared": "Non-\nShared",
+    "dual_core_shared_no_scoreboard": "Shared\n(No SB)",
+    "dual_core_shared_scoreboard": "Shared\n(SB)",
+}
+
+# -----------------------------------------------------------------------------
+# 3. PLOTTING LOGIC (EXECUTE STAGE SUBPLOTS)
+# -----------------------------------------------------------------------------
+metrics = ["FF", "LUT", "DSP"]
+stage_col_fmt = "S4_Execute_Net_{m}"
+
+# Distinct colorblind-friendly palette (dark navy anchors the baseline)
+colors_exps = ["#1f4e78", "#4e79a7", "#59a14f", "#f28e2b"]
+
+n_exps = len(df_stages)
+x = np.arange(n_exps)
+x_labels = [short_xticks.get(e, e) for e in df_stages["Experiment"]]
+
+fig, axes = plt.subplots(1, len(metrics), figsize=(15, 6.2))
+
+for ax_idx, metric in enumerate(metrics):
+    ax = axes[ax_idx]
+    col_name = stage_col_fmt.format(m=metric)
+    vals = df_stages[col_name].astype(float).values
+
+    baseline_val = vals[0]  # Row 0 is guaranteed to be BASELINE_EXP (2x single_core)
+    max_val = np.max(vals) if np.max(vals) > 0 else 1.0
+
+    for exp_idx, row in df_stages.iterrows():
+        exp_key = row["Experiment"]
+        label = display_names.get(exp_key, exp_key)
+        val = vals[exp_idx]
+
+        color = colors_exps[exp_idx % len(colors_exps)]
+        hatch = "//" if exp_key == BASELINE_EXP else None
+        edgecolor = "#112b42" if exp_key == BASELINE_EXP else "white"
+
+        bar = ax.bar(
+            x[exp_idx],
+            val,
+            width=0.58,
+            label=label if ax_idx == 0 else "_nolegend_",
+            color=color,
+            edgecolor=edgecolor,
+            linewidth=0.8,
+            hatch=hatch,
+            alpha=0.92,
+        )[0]
+
+        # Format annotation text
+        if exp_key == BASELINE_EXP:
+            bar_text = f"{int(val)}"
+        elif baseline_val > 0:
+            pct_diff = ((val - baseline_val) / baseline_val) * 100.0
+            bar_text = f"{int(val)} ({pct_diff:+.1f}%)"
+        else:
+            bar_text = f"{int(val)}" if val == 0 else f"{int(val)} (+N/A)"
+
+        ax.text(
+            bar.get_x() + bar.get_width() * 0.35,
+            val + (max_val * 0.02),
+            bar_text,
+            ha="left",
+            va="bottom",
+            rotation=45,
+            rotation_mode="anchor",
+            fontsize=12.5,
+            fontweight="bold" if exp_key == BASELINE_EXP else "normal",
+            color="#1f4e78" if exp_key == BASELINE_EXP else "#222222",
+        )
+
+    # --- SUBPLOT FORMATTING ---
+    ax.set_title(metric, fontsize=13, fontweight="bold", pad=10)
+    ax.set_ylabel(f"{metric} Count", fontsize=11, fontweight="bold")
+    ax.set_xticks(x)
+    ax.set_xticklabels(x_labels, fontsize=9.5, fontweight="bold")
+    ax.tick_params(axis="y", labelsize=10)
+
+    # Extra headroom for 45-degree labels above the tallest bars
+    ax.set_ylim(0, max_val * 1.35)
+    ax.set_xlim(-0.55, n_exps - 0.35)
+
+    ax.yaxis.grid(True, linestyle="--", alpha=0.5)
+    ax.set_axisbelow(True)
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+
+# --- FIGURE TITLE & SHARED LEGEND ---
+fig.suptitle(
+    "Execute Stage Resource Breakdown",
+    fontsize=14,
+    fontweight="bold",
+    y=0.98,
+)
+
+handles, labels = axes[0].get_legend_handles_labels()
+fig.legend(
+    handles,
+    labels,
+    frameon=True,
+    facecolor="white",
+    edgecolor="#cccccc",
+    fontsize=10,
+    loc="upper center",
+    bbox_to_anchor=(0.5, 0.91),
+    ncol=2,
+)
+
+fig.tight_layout(rect=[0, 0, 1, 0.80])
+
+save_path = os.path.join(OUTPUT_DIR, "cpu_execute_breakdown.png")
+plt.savefig(save_path, bbox_inches="tight")
+print(f"-> Generated: {save_path}")
+plt.close()
+#+end_src
+
+#+RESULTS:
+:results:
+#+begin_example-> Generated: usage_comparison/cpu_execute_breakdown.png
+#+end_example
+:end:
+
 * Module resource summary
-#+begin_src jupyter-python
+#+begin_src jupyter-python :exports both
 import csv
 import re
 from pathlib import Path
@@ -1170,7 +1351,8 @@ if __name__ == "__main__":
 
 #+RESULTS:
 :results:
-#+begin_exampleExperiment: dual_core_non_shared
+#+begin_example
+Experiment: dual_core_non_shared
   - gen_no_shared_fpu.fpu_gen[0].fpu_active_block.fpu_i (SoC_cpu_0_0_fpu_wrap): LUT=11293, FF=2259, BRAM=0, DSP=11
   - gen_no_shared_fpu.fpu_gen[1].fpu_active_block.fpu_i (SoC_cpu_0_0_fpu_wrap_0): LUT=11318, FF=2261, BRAM=0, DSP=11
   => Total (2 instance(s)): LUT=22611, FF=4520, BRAM=0, DSP=22
@@ -1191,7 +1373,7 @@ Saved 4 rows to usage_summary_count_fpu.csv
 #+end_example
 :end:
 * Module NPB violin plot
-#+begin_src jupyter-python
+#+begin_src jupyter-python :exports both
 import csv
 import glob
 import os
@@ -1495,7 +1677,7 @@ Done! Check the 'benchmark_plots' directory.
 #+end_example
 :end:
 * Module unixbench violing plot
-#+begin_src jupyter-python
+#+begin_src jupyter-python :exports both
 import csv
 import glob
 import os
